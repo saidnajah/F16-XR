@@ -1,0 +1,11 @@
+{
+  "name": "INDUCTA – Comprendre le moteur asynchrone",
+  "short_name": "INDUCTA",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#11161d",
+  "theme_color": "#11161d",
+  "lang": "fr",
+  "icons": [{ "src": "icone.png", "sizes": "512x512", "type": "image/png" }]
+}

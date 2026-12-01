@@ -1,0 +1,754 @@
+/* =====================================================================
+   INDUCTA — Phase 1 « Comprendre » (prototype)
+   Moteur asynchrone triphasé à cage : vue éclatée, sélection d'une pièce,
+   inspection (rotation / zoom), fiche pédagogique + dessin 2D + animation.
+   Deux affichages : mode 3D (écran) et mode casque (stéréo côte à côte,
+   sans WebXR, pour iPhone / Android dans un casque à téléphone).
+   ===================================================================== */
+(function () {
+  'use strict';
+  const V3 = THREE.Vector3;
+  const BLEU = '#1f5d99', ENCRE = '#1d232b';
+
+  /* ------------------------------------------------------------------ */
+  /* Réglages                                                            */
+  /* ------------------------------------------------------------------ */
+  const R = {
+    fuseBouton: 1.1,          // s de regard pour activer un bouton
+    fusePiece: 1.8,           // s de regard pour choisir une pièce
+    repeatDelai: 0.35,        // s avant qu'un bouton « continu » (rotation, zoom) agisse
+    dureeEclate: 3.2,         // s pour ouvrir / fermer le moteur
+    tailleInspect: 0.34,      // m : taille de la pièce dans la zone d'inspection
+    posInspect: new V3(0, 1.5, -0.78),
+    vitRot: 1.6,              // rad/s
+    autoRot: 0.35             // rad/s quand on ne touche à rien
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Outils canvas                                                       */
+  /* ------------------------------------------------------------------ */
+  function wrap(g, text, maxW) {
+    const out = [];
+    String(text).split('\n').forEach(par => {
+      let line = '';
+      par.split(' ').forEach(w => {
+        const t = line ? line + ' ' + w : w;
+        if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+      });
+      out.push(line);
+    });
+    return out;
+  }
+  function rr(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+  function panneau(w, h, px, dessin) {
+    const c = document.createElement('canvas');
+    c.width = px; c.height = Math.round(px * h / w);
+    const g = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+    m.userData.redraw = function () {
+      g.clearRect(0, 0, c.width, c.height);
+      dessin.apply(null, [g, c.width, c.height].concat(Array.from(arguments)));
+      tex.needsUpdate = true;
+    };
+    m.userData.canvas = c; m.userData.tex = tex;
+    return m;
+  }
+  function bouton(texte, w, h, action, o) {
+    o = o || {};
+    const etat = { survol: false, progres: 0, desact: false, texte: texte };
+    const m = panneau(w, h, Math.round(560 * w / 0.26), function (g, W, H) {
+      const r = H * 0.28;
+      rr(g, 4, 4, W - 8, H - 8, r);
+      g.fillStyle = etat.desact ? 'rgba(60,66,74,0.85)' : (etat.survol ? (o.couleurSurvol || '#2f7fd0') : (o.couleur || 'rgba(16,38,66,0.92)'));
+      g.fill();
+      g.lineWidth = etat.survol ? 8 : 5; g.strokeStyle = etat.survol ? '#ffffff' : '#4da3ff'; g.stroke();
+      if (etat.progres > 0) {
+        g.save(); rr(g, 4, 4, W - 8, H - 8, r); g.clip();
+        g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(4, 4, (W - 8) * etat.progres, H - 8); g.restore();
+      }
+      const fs = o.fs || Math.round(H * 0.42);
+      g.font = '600 ' + fs + 'px Arial, sans-serif';
+      g.fillStyle = etat.desact ? '#9aa3ab' : '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const L = wrap(g, etat.texte, W - 30), lh = fs * 1.15;
+      L.forEach((l, i) => g.fillText(l, W / 2, H / 2 + (i - (L.length - 1) / 2) * lh + 2));
+    });
+    m.userData.bouton = true; m.userData.action = action; m.userData.etat = etat;
+    m.userData.continu = !!o.continu;
+    m.userData.set = function (k, v) { if (etat[k] !== v) { etat[k] = v; m.userData.redraw(); } };
+    m.userData.redraw();
+    return m;
+  }
+  function visible(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+  const ease = l => (l < 0.5 ? 4 * l * l * l : 1 - Math.pow(-2 * l + 2, 3) / 2);
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+  /* ------------------------------------------------------------------ */
+  /* Reflets doux pour les métaux (environnement « atelier »)             */
+  /* ------------------------------------------------------------------ */
+  AFRAME.registerComponent('env-light', {
+    init() {
+      const make = () => {
+        const r = this.el.renderer, s = new THREE.Scene(), b = new THREE.BoxGeometry(1, 1, 1);
+        const room = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: 0x7d838c, side: THREE.BackSide }));
+        room.scale.set(10, 6, 10); s.add(room);
+        [[0, 2.9, 0, 6, 0.1, 6, 5], [4.9, 1.2, 0, 0.1, 2, 4, 3], [-4.9, 1.5, 0, 0.1, 2, 3, 2], [0, 1.5, -4.9, 4, 2, 0.1, 1.5]].forEach(a => {
+          const m = new THREE.Mesh(b, new THREE.MeshBasicMaterial({ color: new THREE.Color(a[6], a[6], a[6]) }));
+          m.position.set(a[0], a[1], a[2]); m.scale.set(a[3], a[4], a[5]); s.add(m);
+        });
+        this.el.object3D.environment = new THREE.PMREMGenerator(r).fromScene(s, 0.04).texture;
+      };
+      if (this.el.renderer) make(); else this.el.addEventListener('renderstart', make);
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Mode casque : rendu stéréo côte à côte (sans WebXR)                  */
+  /* ------------------------------------------------------------------ */
+  AFRAME.registerSystem('stereo', {
+    init() {
+      this.actif = false;
+      this.cam = new THREE.StereoCamera(); this.cam.aspect = 0.5; this.cam.eyeSep = 0.064;
+      const sc = this.el;
+      const hook = () => {
+        const r = sc.renderer, orig = r.render.bind(r), self = this, taille = new THREE.Vector2();
+        r.render = function (scene, camera) {
+          if (!self.actif || r.xr.isPresenting || scene !== sc.object3D || r.getRenderTarget() !== null) return orig(scene, camera);
+          scene.updateMatrixWorld();
+          if (camera.parent === null) camera.updateMatrixWorld();
+          self.cam.update(camera);
+          r.getSize(taille);
+          const w = taille.x / 2, h = taille.y;
+          r.setScissorTest(true);
+          r.setScissor(0, 0, w, h); r.setViewport(0, 0, w, h); orig(scene, self.cam.cameraL);
+          r.setScissor(w, 0, w, h); r.setViewport(w, 0, w, h); orig(scene, self.cam.cameraR);
+          r.setScissorTest(false); r.setViewport(0, 0, taille.x, taille.y);
+        };
+      };
+      if (sc.renderer) hook(); else sc.addEventListener('renderstart', hook);
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Composant principal                                                 */
+  /* ------------------------------------------------------------------ */
+  AFRAME.registerComponent('inducta', {
+    init() {
+      window.INDUCTA = this;
+      this.mode = 'souris';            // 'souris' (3D écran) ou 'regard' (casque, WebXR)
+      this.etat = 'chargement';        // chargement | monte | eclate | inspect
+      this.t = 0; this.cible = 0;      // 0 = monté, 1 = éclaté
+      this.listeOuverte = false;
+      this.survol = null; this.tSurvol = 0; this.verrou = null; this.frame = 0;
+      this.pointeur = null; this.raycaster = new THREE.Raycaster();
+      this.textures = {}; this.anim = null; this.grand = false;
+      this.manette = { prec: [] };
+      this.horloge = 0;
+      const dataP = fetch('data/pieces.json').then(r => r.json());
+      const modeleP = new Promise((ok, ko) => {
+        const m = document.querySelector('#moteur');
+        m.addEventListener('model-loaded', () => ok(m));
+        m.addEventListener('model-error', () => ko(new Error('modèle introuvable')));
+      });
+      const item = document.querySelector('#glb-moteur');
+      if (item) item.addEventListener('progress', e => {
+        const d = e.detail || {}; if (d.totalBytes) document.getElementById('pc').textContent = Math.round(100 * d.loadedBytes / d.totalBytes) + ' %';
+      });
+      Promise.all([dataP, modeleP]).then(([data, ent]) => this.demarrer(data, ent)).catch(err => {
+        console.error(err);
+        document.getElementById('chargement').textContent = 'Erreur de chargement : ' + err.message + ' (ouvrir la page via un serveur web, pas en double-cliquant le fichier).';
+      });
+      this.brancherHTML();
+      this.brancherEntrees();
+    },
+
+    /* ---------------- construction ---------------- */
+    demarrer(data, ent) {
+      this.data = data; this.ent = ent;
+      this.pieces = {}; data.pieces.forEach(p => (this.pieces[p.id] = p));
+      this.racine = ent.getObject3D('mesh');            // scène glTF
+      this.racineBase = this.racine.position.clone();
+      this.decalage = new V3().fromArray(data.decalageEclate); this.decalage.y = 0;   // on garde le moteur posé sur l'établi
+      this.groupes = {}; this.pickables = [];
+      const ordre = [];
+      data.pieces.forEach(p => {
+        if (!p.nodes || !p.nodes.length) return;
+        const obj = this.racine.getObjectByName(p.id);
+        if (!obj) { console.warn('groupe absent du modèle :', p.id); return; }
+        const gr = { id: p.id, obj, meshes: [], noeuds: [], max: 0 };
+        p.nodes.forEach(n => {
+          const o = this.racine.getObjectByName(n); if (!o) return;
+          const d = new V3().fromArray(p.explode[n]);
+          gr.noeuds.push({ o, base: o.position.clone(), d }); gr.max = Math.max(gr.max, d.length());
+        });
+        obj.traverse(m => {
+          if (!m.isMesh) return;
+          m.material = m.material.clone(); m.userData.gid = p.id;
+          gr.meshes.push(m); this.pickables.push(m);
+        });
+        this.groupes[p.id] = gr; ordre.push(gr);
+      });
+      ordre.sort((a, b) => b.max - a.max).forEach((gr, i) => (gr.pas = i));
+      this.nPas = ordre.length;
+      this.construireUI();
+      this.construireBadges();
+      this.construireEntrefer();
+      this.etat = 'monte'; this.majUI();
+      document.getElementById('chargement').textContent = 'Moteur chargé : ' + ordre.length + ' groupes de pièces (' + data.pieces.length + ' fiches).';
+      ['b-3d', 'b-casque', 'b-xr'].forEach(id => (document.getElementById(id).disabled = false));
+      if (navigator.xr && navigator.xr.isSessionSupported) {
+        navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) document.getElementById('b-xr').hidden = false; }).catch(() => {});
+      }
+      if (/[?&]auto=1/.test(location.search)) this.lancer(/[?&]stereo=1/.test(location.search));
+    },
+
+    construireUI() {
+      const sc = this.el.object3D, cam = document.querySelector('#cam').object3D;
+      this.boutons = [];
+      const ajout = (m, parent) => { (parent || sc).add(m); if (m.userData.bouton) this.boutons.push(m); return m; };
+
+      // réticule (point de visée) + anneau de progression
+      this.reticule = new THREE.Group(); this.reticule.position.set(0, 0, -0.8); cam.add(this.reticule);
+      const matR = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
+      const pt = new THREE.Mesh(new THREE.RingGeometry(0.0045, 0.0085, 24), matR); pt.renderOrder = 999;
+      this.reticule.add(pt);
+      this.anneau = new THREE.Mesh(new THREE.RingGeometry(0.011, 0.015, 32, 1, 0, 0.01),
+        new THREE.MeshBasicMaterial({ color: 0x4da3ff, depthTest: false, transparent: true }));
+      this.anneau.renderOrder = 999; this.anneau.rotation.z = Math.PI / 2; this.anneau.scale.x = -1; this.reticule.add(this.anneau);
+      this.reticule.visible = false;
+
+      // panneau d'information (en haut)
+      this.info = ajout(panneau(1.55, 0.27, 1600, (g, W, H, titre, texte) => {
+        rr(g, 4, 4, W - 8, H - 8, 30); g.fillStyle = 'rgba(12,22,40,0.9)'; g.fill();
+        g.lineWidth = 5; g.strokeStyle = '#4da3ff'; g.stroke();
+        g.fillStyle = '#4da3ff'; g.font = 'bold 50px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(titre, W / 2, 70);
+        g.fillStyle = '#ffffff'; g.font = '40px Arial, sans-serif';
+        wrap(g, texte, W - 80).slice(0, 3).forEach((l, i) => g.fillText(l, W / 2, 140 + i * 50));
+      }));
+      this.info.position.set(0, 2.1, -1.8);
+
+      // rangée principale (sous le moteur)
+      this.rangee = new THREE.Group(); this.rangee.position.set(0, 0.95, -1.0); this.rangee.rotation.x = -0.42; sc.add(this.rangee);
+      const defs = [['ouvrir', 'Ouvrir le moteur'], ['liste', 'Liste des pièces'], ['entrefer', 'Entrefer'], ['centre', 'Recentrer'], ['quitter', 'Quitter le casque']];
+      this.bPrincipaux = {};
+      defs.forEach((d, i) => {
+        const b = ajout(bouton(d[1], 0.26, 0.085, d[0], { fs: 58 }), this.rangee);
+        b.position.set((i - 2) * 0.285, 0, 0); this.bPrincipaux[d[0]] = b;
+      });
+
+      // étiquette de survol
+      this.etiquette = panneau(0.62, 0.085, 1100, (g, W, H, txt) => {
+        rr(g, 3, 3, W - 6, H - 6, H * 0.3); g.fillStyle = 'rgba(12,22,40,0.92)'; g.fill();
+        g.lineWidth = 5; g.strokeStyle = '#f2b632'; g.stroke();
+        g.fillStyle = '#fff'; g.font = '600 54px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(txt, W / 2, H / 2 + 2);
+      });
+      this.etiquette.visible = false; this.etiquette.renderOrder = 10; this.etiquette.material.depthTest = false; sc.add(this.etiquette);
+
+      // liste des pièces
+      this.liste = new THREE.Group(); this.liste.position.set(0, 1.5, -1.0); this.liste.visible = false; sc.add(this.liste);
+      const fond = panneau(1.34, 0.86, 1400, (g, W, H) => {
+        rr(g, 4, 4, W - 8, H - 8, 34); g.fillStyle = 'rgba(10,18,30,0.94)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#4da3ff'; g.stroke();
+        g.fillStyle = '#4da3ff'; g.font = 'bold 54px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('Liste des pièces', W / 2, 74);
+      });
+      fond.position.z = -0.01; this.liste.add(fond);
+      const items = this.data.pieces;
+      items.forEach((p, i) => {
+        const col = i % 4, lig = Math.floor(i / 4);
+        const b = ajout(bouton((p.num === '+' ? '+' : p.num) + ' · ' + p.name, 0.305, 0.095, 'piece:' + p.id, { fs: 46 }), this.liste);
+        b.position.set((col - 1.5) * 0.318, 0.24 - lig * 0.108, 0);
+      });
+      const fermer = ajout(bouton('Fermer la liste', 0.3, 0.075, 'liste', { couleur: 'rgba(90,30,30,0.92)' }), this.liste);
+      fermer.position.set(0, -0.37, 0);
+
+      // ---- interface d'inspection ----
+      this.ui = new THREE.Group(); this.ui.visible = false; sc.add(this.ui);
+      this.pivot = new THREE.Group(); sc.add(this.pivot);
+      this.fiche = panneau(0.52, 0.62, 1024, (g, W, H, p) => this.dessinerFiche(g, W, H, p));
+      this.fiche.position.set(-0.6, 1.5, -0.93); this.fiche.rotation.y = 0.5; this.ui.add(this.fiche);
+      this.cadreDessin = new THREE.Mesh(new THREE.PlaneGeometry(0.645, 0.43), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+      this.cadreDessin.position.set(0.62, 1.53, -0.93); this.cadreDessin.rotation.y = -0.5; this.ui.add(this.cadreDessin);
+      this.posDessin = { p: this.cadreDessin.position.clone(), r: -0.5 };
+      this.animCanvas = document.createElement('canvas'); this.animCanvas.width = 1200; this.animCanvas.height = 800;
+      this.animTex = new THREE.CanvasTexture(this.animCanvas); this.animTex.colorSpace = THREE.SRGBColorSpace;
+      this.videTex = (() => {
+        const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d');
+        g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, 600, 400); g.fillStyle = '#55606b'; g.font = '30px Arial'; g.textAlign = 'center';
+        g.fillText('Pas de dessin pour ce groupe', 300, 200); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      })();
+
+      this.rangeeI = new THREE.Group(); this.rangeeI.position.set(0, 1.2, -0.74); this.rangeeI.rotation.x = -0.5; this.ui.add(this.rangeeI);
+      [['◀', 'rg'], ['▲', 'rh'], ['▼', 'rb'], ['▶', 'rd'], ['−', 'zm'], ['+', 'zp']].forEach((d, i) => {
+        const b = ajout(bouton(d[0], 0.088, 0.072, d[1], { continu: true, fs: 50 }), this.rangeeI);
+        b.position.set((i - 3.5) * 0.1, 0, 0);
+      });
+      this.bRetour = ajout(bouton('Retour', 0.2, 0.072, 'retour', { couleur: 'rgba(90,30,30,0.92)' }), this.rangeeI);
+      this.bRetour.position.set(0.34, 0, 0);
+      this.rangeeD = new THREE.Group(); this.rangeeD.position.set(0.6, 1.245, -0.85); this.rangeeD.rotation.set(-0.3, -0.5, 0, 'YXZ'); this.ui.add(this.rangeeD);
+      this.bGrand = ajout(bouton('Agrandir le dessin', 0.29, 0.07, 'grand'), this.rangeeD); this.bGrand.position.set(-0.17, 0, 0);
+      this.bAnim = ajout(bouton('Animation', 0.29, 0.07, 'anim'), this.rangeeD); this.bAnim.position.set(0.17, 0, 0);
+    },
+
+    construireBadges() {
+      // hauteur : le point le plus bas (monté ou éclaté) juste au-dessus de l'établi
+      const bb = new THREE.Box3(); let ymin = 1e9;
+      [0, 1].forEach(t => { this.appliquerEclate(t); this.el.object3D.updateMatrixWorld(true); bb.setFromObject(this.racine); ymin = Math.min(ymin, bb.min.y); });
+      this.ent.object3D.position.y += 0.765 - ymin;
+      // positions éclatées : on place tout à t = 1, on mesure, on revient à t = 0
+      this.appliquerEclate(1);
+      this.el.object3D.updateMatrixWorld(true);
+      const box = new THREE.Box3(), c = new V3(), placees = [];
+      this.badges = new THREE.Group(); this.racine.add(this.badges); this.badges.visible = false;
+      Object.values(this.groupes).forEach(gr => {
+        const p = this.pieces[gr.id];
+        box.setFromObject(gr.obj); box.getCenter(c);
+        c.y = box.max.y + 0.045;
+        const loc = this.racine.worldToLocal(c.clone());
+        for (let k = 0; k < 12; k++) {          // éviter les badges qui se chevauchent
+          if (!placees.some(q => q.distanceTo(loc) < 0.055)) break;
+          loc.y += 0.055;
+        }
+        placees.push(loc.clone());
+        const b = panneau(0.06, 0.06, 160, (g, W, H, survol) => {
+          g.beginPath(); g.arc(W / 2, H / 2, W / 2 - 6, 0, 2 * Math.PI);
+          g.fillStyle = survol ? '#f2b632' : 'rgba(16,38,66,0.95)'; g.fill(); g.lineWidth = 8; g.strokeStyle = '#ffffff'; g.stroke();
+          g.fillStyle = survol ? '#11161d' : '#fff'; g.font = 'bold 70px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(p.num === '+' ? '+' : p.num, W / 2, H / 2 + 4);
+        });
+        b.userData.redraw(false);
+        b.position.copy(loc); b.userData.badge = gr.id; b.renderOrder = 5;
+        this.badges.add(b); gr.badge = b; this.pickables.push(b);
+      });
+      this.appliquerEclate(0);
+    },
+
+    construireEntrefer() {
+      // modèle simplifié pour la zone « entrefer » (épaisseur exagérée)
+      const g = new THREE.Group(), L = 0.14, phi = 1.5 * Math.PI;
+      const anneau = (r0, r1, mat) => {
+        const pts = [new THREE.Vector2(r0, -L / 2), new THREE.Vector2(r1, -L / 2), new THREE.Vector2(r1, L / 2), new THREE.Vector2(r0, L / 2), new THREE.Vector2(r0, -L / 2)];
+        const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 64, 0, phi), mat); m.rotation.z = Math.PI / 2; return m;
+      };
+      g.add(anneau(0.072, 0.105, new THREE.MeshStandardMaterial({ color: 0x8d949c, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide })));
+      g.add(anneau(0.02, 0.058, new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide })));
+      g.add(anneau(0.058, 0.072, new THREE.MeshBasicMaterial({ color: 0x3fb7ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })));
+      const lab = panneau(0.3, 0.06, 900, (c, W, H) => {
+        rr(c, 3, 3, W - 6, H - 6, 30); c.fillStyle = 'rgba(12,22,40,0.92)'; c.fill();
+        c.fillStyle = '#3fb7ff'; c.font = 'bold 58px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('entrefer (épaisseur exagérée)', W / 2, H / 2 + 3);
+      });
+      lab.userData.redraw(); lab.position.set(0, 0.15, 0); g.add(lab);
+      g.visible = false; this.el.object3D.add(g); this.entrefer = g;
+    },
+
+    /* ---------------- dessin de la fiche ---------------- */
+    dessinerFiche(g, W, H, p) {
+      rr(g, 4, 4, W - 8, H - 8, 34); g.fillStyle = 'rgba(250,248,242,0.98)'; g.fill(); g.lineWidth = 6; g.strokeStyle = BLEU; g.stroke();
+      g.save(); rr(g, 4, 4, W - 8, 150, 34); g.clip(); g.fillStyle = BLEU; g.fillRect(0, 0, W, 154); g.restore();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(92, 80, 52, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = BLEU; g.font = 'bold 50px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.num, 92, 82);
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = 'bold 50px Arial';
+      const tl = wrap(g, p.name, W - 200); tl.slice(0, 2).forEach((l, i) => g.fillText(l, 168, tl.length > 1 ? 54 + i * 56 : 80));
+      let y = 205;
+      const bloc = (titre, txt, max) => {
+        g.textBaseline = 'alphabetic'; g.fillStyle = BLEU; g.font = 'bold 40px Arial'; g.fillText(titre, 40, y); y += 50;
+        g.fillStyle = ENCRE; g.font = '41px Arial';
+        wrap(g, txt, W - 80).slice(0, max).forEach(l => { g.fillText(l, 40, y); y += 49; });
+        y += 24;
+      };
+      bloc('Rôle', p.role, 5);
+      bloc('Matériau', p.material, 2);
+      bloc('Lien avec le cours', p.courseLink, 3);
+      if (p.model) bloc('Dans le modèle 3D', p.model, 2);
+      g.fillStyle = '#b03a2e'; g.font = 'bold 30px Arial'; g.textAlign = 'center';
+      g.fillText('PROVISOIRE — à valider par Pr. Najah', W / 2, H - 34);
+    },
+
+    /* ---------------- HTML : accueil, mode casque ---------------- */
+    brancherHTML() {
+      const $ = id => document.getElementById(id);
+      $('b-3d').onclick = () => this.lancer(false);
+      $('b-casque').onclick = () => this.lancer(true);
+      $('b-xr').onclick = () => { this.lancer(false); this.el.enterVR(); };
+      $('h-casque').onclick = () => this.setStereo(true);
+      $('h-centre').onclick = () => this.recentrer();
+      $('sortie').onclick = () => this.setStereo(false);
+      this.el.addEventListener('enter-vr', () => { if (this.el.is('vr-mode') && this.el.renderer.xr.isPresenting) { this.mode = 'regard'; this.majUI();
+        const s = this.el.renderer.xr.getSession(); if (s) s.addEventListener('select', () => this.activer()); } });
+      this.el.addEventListener('exit-vr', () => { if (!this.el.systems.stereo.actif) { this.mode = 'souris'; this.majUI(); } });
+    },
+    permissionCapteurs() {
+      const D = window.DeviceOrientationEvent;
+      if (D && typeof D.requestPermission === 'function') {
+        return D.requestPermission().then(r => { if (r === 'granted') this.el.emit('deviceorientationpermissiongranted'); return r; }).catch(() => 'erreur');
+      }
+      return Promise.resolve('inutile');
+    },
+    lancer(casque) {
+      document.getElementById('accueil').style.display = 'none';
+      document.body.classList.add('lance');
+      const tactile = 'ontouchstart' in window;
+      if (tactile && !casque) this.permissionCapteurs();
+      if (casque) this.setStereo(true);
+      else setTimeout(() => this.recentrer(), 300);
+      this.majUI();
+    },
+    setStereo(on) {
+      const st = this.el.systems.stereo;
+      if (on) this.permissionCapteurs();
+      st.actif = on; document.body.classList.toggle('stereo', on);
+      this.mode = on ? 'regard' : 'souris';
+      if (on) {
+        try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => (this.wakeLock = l)).catch(() => {}); } catch (e) {}
+        try { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+        setTimeout(() => this.recentrer(), 800);
+      } else {
+        if (this.wakeLock) { this.wakeLock.release().catch(() => {}); this.wakeLock = null; }
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      }
+      this.majUI();
+    },
+    recentrer() {
+      const cam = document.querySelector('#cam').object3D, rig = document.querySelector('#rig').object3D;
+      rig.rotation.y = -cam.rotation.y;
+    },
+
+    /* ---------------- entrées : souris, toucher, clavier, manette ---------------- */
+    brancherEntrees() {
+      const sc = this.el;
+      const pret = () => {
+        const cv = sc.canvas; let down = null;
+        cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; this.sourisEnfoncee = true; if (e.pointerType === 'mouse') { this.pointeur = this.ndc(e); this.majSurvol(); } });
+        window.addEventListener('pointerup', () => { this.sourisEnfoncee = false; });
+        cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') this.pointeur = this.ndc(e); });
+        cv.addEventListener('pointerleave', () => { this.pointeur = null; });
+        cv.addEventListener('pointerup', e => {
+          if (!down) return; const bouge = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
+          if (bouge > 10) return;
+          if (this.mode === 'regard') { this.activer(); return; }       // bouton du casque = toucher l'écran
+          this.pointeur = this.ndc(e); this.majSurvol(true); this.activer();
+          if (e.pointerType !== 'mouse') this.pointeur = null;
+        });
+      };
+      if (sc.canvas) pret(); else sc.addEventListener('renderstart', pret);
+      window.addEventListener('keydown', e => {
+        if (this.etat === 'chargement') return;
+        const k = e.key;
+        if (k === 'Enter' || k === ' ' || k === 'NumpadEnter') { this.activer(); e.preventDefault(); }
+        else if (k === 'Escape' || k === 'Backspace') { this.retourOuFermer(); e.preventDefault(); }
+        else if (k === 'r' || k === 'R') this.recentrer();
+        else if (k === 'o' || k === 'O') this.action('ouvrir');
+        else if (k === 'l' || k === 'L') this.action('liste');
+        else if (k === 'v' || k === 'V') this.setStereo(!this.el.systems.stereo.actif);
+        else if (k === '+' || k === '=') this.zoomPas(1.2);
+        else if (k === '-' || k === '_') this.zoomPas(1 / 1.2);
+        else if (k.startsWith('Arrow')) { this.touches = this.touches || {}; this.touches[k] = true; e.preventDefault(); }
+      });
+      window.addEventListener('keyup', e => { if (this.touches) this.touches[e.key] = false; });
+    },
+    ndc(e) {
+      const r = this.el.canvas.getBoundingClientRect();
+      return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    },
+    lireManette(dt) {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      let ax = 0, ay = 0;
+      for (const p of pads) {
+        if (!p || !p.connected) continue;
+        const prec = this.manette.prec[p.index] || [];
+        const b = i => p.buttons[i] && p.buttons[i].pressed, front = i => b(i) && !prec[i];
+        if (front(0) || front(7) || front(5)) this.activer();
+        if (front(1) || front(8)) this.retourOuFermer();
+        if (front(3)) this.zoomPas(1.2);
+        if (front(2)) this.zoomPas(1 / 1.2);
+        if (front(9)) this.recentrer();
+        const a0 = p.axes[0] || 0, a1 = p.axes[1] || 0;
+        if (Math.abs(a0) > 0.3) ax += a0; if (Math.abs(a1) > 0.3) ay += a1;
+        if (b(14)) ax -= 1; if (b(15)) ax += 1; if (b(12)) ay -= 1; if (b(13)) ay += 1;
+        this.manette.prec[p.index] = p.buttons.map(x => x.pressed);
+      }
+      const T = this.touches || {};
+      if (T.ArrowLeft) ax -= 1; if (T.ArrowRight) ax += 1; if (T.ArrowUp) ay -= 1; if (T.ArrowDown) ay += 1;
+      if ((ax || ay) && this.insp) { this.insp.ry += ax * R.vitRot * dt; this.insp.rx += ay * R.vitRot * dt; this.insp.auto = 0; }
+    },
+
+    /* ---------------- survol / regard ---------------- */
+    cibles() {
+      const out = [];
+      for (const b of this.boutons) if (!b.userData.etat.desact && visible(b)) out.push(b);
+      if (this.etat === 'eclate' || this.etat === 'monte') {
+        if (!this.listeOuverte && this.t === this.cible) {
+          for (const m of this.pickables) if (visible(m)) out.push(m);
+        }
+      }
+      return out;
+    },
+    majSurvol(force) {
+      const sc = this.el, cam = sc.renderer.xr.isPresenting ? sc.renderer.xr.getCamera() : sc.camera;
+      if (!cam) return;
+      let hit = null;
+      if (this.mode === 'regard') this.raycaster.setFromCamera({ x: 0, y: 0 }, cam);
+      else if (this.pointeur) this.raycaster.setFromCamera(this.pointeur, cam);
+      else { this.setSurvol(null); return; }
+      if (this.mode === 'regard' && sc.renderer.xr.isPresenting) {
+        const m = cam.matrixWorld; this.raycaster.ray.origin.setFromMatrixPosition(m);
+        this.raycaster.ray.direction.set(0, 0, -1).transformDirection(m);
+      }
+      const it = this.raycaster.intersectObjects(this.cibles(), false);
+      if (it.length) {
+        const o = it[0].object;
+        hit = o.userData.bouton ? o : (o.userData.badge ? 'g:' + o.userData.badge : 'g:' + o.userData.gid);
+      }
+      this.setSurvol(hit);
+    },
+    setSurvol(h) {
+      if (h === this.survol) return;
+      const ancien = this.survol;
+      if (ancien && typeof ancien === 'object') { ancien.userData.set('survol', false); ancien.userData.set('progres', 0); ancien.scale.setScalar(1); }
+      if (typeof ancien === 'string') this.surligner(ancien.slice(2), false);
+      this.survol = h; this.tSurvol = 0; this.verrou = null;
+      if (h && typeof h === 'object') { h.userData.set('survol', true); h.scale.setScalar(1.06); }
+      if (typeof h === 'string') this.surligner(h.slice(2), true);
+      if (!h || typeof h !== 'string') this.etiquette.visible = false;
+    },
+    surligner(gid, on) {
+      const gr = this.groupes[gid]; if (!gr) return;
+      gr.meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(on ? 0x2a4f88 : 0x000000));
+      if (gr.badge) gr.badge.userData.redraw(on);
+      if (on) {
+        const p = this.pieces[gid], box = new THREE.Box3().setFromObject(gr.obj), c = box.getCenter(new V3());
+        this.etiquette.userData.redraw(p.num + ' · ' + p.name);
+        this.etiquette.position.set(c.x, box.max.y + 0.11, c.z + 0.05);
+        this.etiquette.visible = true;
+      }
+    },
+
+    /* ---------------- actions ---------------- */
+    activer() {
+      const h = this.survol;
+      if (!h) return;
+      if (typeof h === 'object') this.action(h.userData.action);
+      else this.inspecter(h.slice(2));
+      this.verrou = h;
+    },
+    action(a) {
+      if (!a) return;
+      if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
+      else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
+      else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
+      else if (a === 'centre') this.recentrer();
+      else if (a === 'quitter') this.setStereo(false);
+      else if (a.startsWith('piece:')) { this.listeOuverte = false; this.inspecter(a.slice(6)); }
+      else if (a === 'retour') { if (this.grand) this.basculerGrand(); else this.fermerInspection(); }
+      else if (a === 'grand') this.basculerGrand();
+      else if (a === 'anim') this.basculerAnim();
+      else if (a === 'rg' || a === 'rd' || a === 'rh' || a === 'rb') this.rotPas(a);
+      else if (a === 'zp') this.zoomPas(1.2);
+      else if (a === 'zm') this.zoomPas(1 / 1.2);
+      this.majUI();
+    },
+    retourOuFermer() {
+      if (this.etat === 'inspect') this.action('retour');
+      else if (this.listeOuverte) this.action('liste');
+    },
+    rotPas(a) { if (!this.insp) return; const s = 0.45; this.insp.auto = 0;
+      if (a === 'rg') this.insp.ry -= s; if (a === 'rd') this.insp.ry += s; if (a === 'rh') this.insp.rx -= s; if (a === 'rb') this.insp.rx += s; },
+    zoomPas(f) { if (this.insp) this.insp.zoom = clamp(this.insp.zoom * f, 0.45, 3.2); },
+    continu(a, dt) {
+      if (!this.insp) return;
+      const v = R.vitRot * dt; this.insp.auto = 0;
+      if (a === 'rg') this.insp.ry -= v; if (a === 'rd') this.insp.ry += v; if (a === 'rh') this.insp.rx -= v; if (a === 'rb') this.insp.rx += v;
+      if (a === 'zp') this.insp.zoom = clamp(this.insp.zoom * (1 + 0.8 * dt), 0.45, 3.2);
+      if (a === 'zm') this.insp.zoom = clamp(this.insp.zoom / (1 + 0.8 * dt), 0.45, 3.2);
+    },
+
+    inspecter(id) {
+      const p = this.pieces[id]; if (!p) return;
+      if (this.etat === 'inspect') { if (this.insp && this.insp.id === id) return; this.fermerInspection(true); }
+      if (!p.zone && (this.cible !== 1 || this.t !== 1)) { this.cible = 1; this.attente = id; this.majUI(); return; }
+      this.setSurvol(null);
+      const sc = this.el.object3D, box = new THREE.Box3(), c = new V3(), s = new V3();
+      let obj;
+      if (p.zone) {
+        obj = this.entrefer; obj.visible = true; obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.scale.setScalar(1);
+        c.set(0, 1.47, -1.2); box.setFromObject(obj); box.getSize(s); this.pivot.position.copy(c); this.pivot.add(obj);
+      } else {
+        obj = this.groupes[id].obj;
+        sc.updateMatrixWorld(true);
+        box.setFromObject(obj); box.getCenter(c); box.getSize(s);
+        this.pivot.position.copy(c); this.pivot.quaternion.identity(); this.pivot.scale.setScalar(1); this.pivot.updateMatrixWorld(true);
+        this.sauve = { obj, parent: obj.parent, pos: obj.position.clone(), quat: obj.quaternion.clone(), sca: obj.scale.clone() };
+        this.pivot.attach(obj);
+        this.surligner(id, false);
+      }
+      const dim = Math.max(s.x, s.y, s.z) || 0.1;
+      this.insp = { id, obj, de: c.clone(), k: 0, sens: 1, s1: R.tailleInspect / dim, rx: 0.25, ry: -0.5, zoom: 1, auto: 1, zone: !!p.zone };
+      this.pivot.quaternion.identity();
+      this.etat = 'inspect';
+      this.fiche.userData.redraw(p);
+      this.grand = false; this.anim = null; this.placerDessin(false);
+      this.montrerDessin(p);
+      this.majUI();
+    },
+    fermerInspection(immediat) {
+      if (!this.insp) return;
+      this.anim = null; this.grand = false; this.placerDessin(false);
+      if (immediat) { this.insp.k = 0; this.finInspection(); return; }
+      this.insp.sens = -1;
+    },
+    finInspection() {
+      const I = this.insp; if (!I) return;
+      if (I.zone) { this.entrefer.visible = false; this.el.object3D.add(this.entrefer); }
+      else {
+        const S = this.sauve; S.parent.add(S.obj);
+        S.obj.position.copy(S.pos); S.obj.quaternion.copy(S.quat); S.obj.scale.copy(S.sca);
+      }
+      this.insp = null; this.etat = this.cible ? 'eclate' : 'monte';
+      this.majUI();
+    },
+    montrerDessin(p) {
+      const mat = this.cadreDessin.material;
+      if (!p.drawing) { mat.map = this.videTex; mat.needsUpdate = true; return; }
+      if (this.textures[p.id]) { mat.map = this.textures[p.id]; mat.needsUpdate = true; return; }
+      mat.map = this.videTex; mat.needsUpdate = true;
+      new THREE.TextureLoader().load(p.drawing, t => {
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.textures[p.id] = t;
+        if (this.insp && this.insp.id === p.id && !this.anim) { mat.map = t; mat.needsUpdate = true; }
+      });
+    },
+    basculerAnim() {
+      if (!this.insp) return;
+      const nom = window.INDUCTA_ANIM.pourPiece[this.insp.id]; if (!nom) return;
+      if (this.anim) { this.anim = null; this.montrerDessin(this.pieces[this.insp.id]); }
+      else { this.anim = nom; this.tAnim = 0; this.cadreDessin.material.map = this.animTex; this.cadreDessin.material.needsUpdate = true; }
+    },
+    basculerGrand() { this.grand = !this.grand; this.placerDessin(this.grand); },
+    placerDessin(grand) {
+      const d = this.cadreDessin;
+      if (grand) { d.position.set(0, 1.55, -0.86); d.rotation.set(0, 0, 0); d.scale.setScalar(1.7);
+        this.rangeeD.position.set(0, 1.13, -0.78); this.rangeeD.rotation.set(-0.45, 0, 0, 'YXZ'); }
+      else { d.position.copy(this.posDessin.p); d.rotation.set(0, this.posDessin.r, 0); d.scale.setScalar(1);
+        this.rangeeD.position.set(0.6, 1.245, -0.85); this.rangeeD.rotation.set(-0.3, -0.5, 0, 'YXZ'); }
+    },
+
+    /* ---------------- interface : textes et visibilités ---------------- */
+    majUI() {
+      if (!this.info) return;
+      const st = this.el.systems.stereo.actif, regard = this.mode === 'regard';
+      const ouvert = this.cible === 1;
+      this.bPrincipaux.ouvrir.userData.set('texte', ouvert ? 'Fermer le moteur' : 'Ouvrir le moteur');
+      this.bPrincipaux.liste.userData.set('texte', this.listeOuverte ? 'Fermer la liste' : 'Liste des pièces');
+      this.bPrincipaux.quitter.visible = st;
+      this.rangee.visible = this.etat !== 'inspect';
+      this.liste.visible = this.listeOuverte && this.etat !== 'inspect';
+      this.ui.visible = this.etat === 'inspect';
+      this.badges && (this.badges.visible = this.etat === 'eclate' && this.t === 1 && !this.listeOuverte);
+      this.reticule.visible = regard;
+      if (this.ui.visible && this.insp) {
+        const a = window.INDUCTA_ANIM.pourPiece[this.insp.id];
+        this.bAnim.visible = !!a;
+        this.bAnim.userData.set('texte', this.anim ? 'Voir le dessin 2D' : 'Animation : ' + (a ? window.INDUCTA_ANIM.titres[a] : ''));
+        this.bGrand.userData.set('texte', this.grand ? 'Réduire le dessin' : 'Agrandir le dessin');
+        this.bGrand.userData.set('desact', false);
+        this.fiche.visible = !this.grand; this.pivot.visible = !this.grand; this.rangeeI.visible = !this.grand;
+      }
+      const choix = regard ? 'garde le regard dessus (ou appuie sur le bouton)' : 'clique ou touche';
+      let titre = 'INDUCTA — Comprendre le moteur asynchrone', txt;
+      if (this.etat === 'chargement') txt = 'Chargement…';
+      else if (this.etat === 'inspect' && this.insp) {
+        const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;
+        txt = this.grand ? 'Dessin agrandi. « Réduire le dessin » pour revenir.' :
+          '◀ ▲ ▼ ▶ tourner · − + zoom · « Retour » remet la pièce à sa place.';
+      } else if (this.listeOuverte) txt = 'Choisis une pièce dans la liste : ' + choix + '.';
+      else if (this.t !== this.cible) txt = ouvert ? 'Ouverture du moteur…' : 'Fermeture du moteur…';
+      else if (!ouvert) txt = 'Moteur monté. « Ouvrir le moteur » pour voir toutes ses pièces (' + choix + ').';
+      else txt = 'Choisis une pièce ou un numéro : ' + choix + '. Petites pièces : « Liste des pièces ».';
+      this.info.userData.redraw(titre, txt);
+    },
+
+    /* ---------------- vue éclatée ---------------- */
+    appliquerEclate(t) {
+      const U = this.nPas - 1 + 4;
+      for (const gr of Object.values(this.groupes)) {
+        const l = ease(clamp((t * U - gr.pas) / 4, 0, 1));
+        for (const n of gr.noeuds) n.o.position.set(n.base.x + n.d.x * l, n.base.y + n.d.y * l, n.base.z + n.d.z * l);
+      }
+      const e = ease(t);
+      this.racine.position.set(this.racineBase.x + this.decalage.x * e, this.racineBase.y + this.decalage.y * e, this.racineBase.z + this.decalage.z * e);
+    },
+
+    /* ---------------- boucle ---------------- */
+    tick(time, dtm) {
+      if (this.etat === 'chargement' || !this.info) return;
+      const dt = Math.min(dtm || 16, 60) / 1000; this.horloge += dt; this.frame++;
+      // ouverture / fermeture
+      if (this.t !== this.cible) {
+        this.t = clamp(this.t + (this.cible > this.t ? 1 : -1) * dt / R.dureeEclate, 0, 1);
+        this.appliquerEclate(this.t);
+        if (this.t === this.cible) {
+          if (this.etat !== 'inspect') this.etat = this.cible ? 'eclate' : 'monte';
+          this.majUI();
+          if (this.attente && this.t === 1) { const id = this.attente; this.attente = null; this.inspecter(id); }
+        } else if (this.frame % 15 === 0) this.majUI();
+        if (this.etat !== 'inspect') this.etat = this.cible ? 'eclate' : 'monte';
+      }
+      // badges et étiquette face à la caméra
+      const cam = this.el.camera, pc = new V3();
+      if (cam) {
+        cam.getWorldPosition(pc);
+        if (this.badges.visible) this.badges.children.forEach(b => b.lookAt(pc));
+        if (this.etiquette.visible) this.etiquette.lookAt(pc);
+      }
+      // manette / clavier
+      this.lireManette(dt);
+      // survol (20 fois par seconde suffit)
+      if (this.frame % 3 === 0) this.majSurvol();
+      const h = this.survol;
+      if (h) {
+        this.tSurvol += dt;
+        const estBouton = typeof h === 'object';
+        if (estBouton && h.userData.continu && this.tSurvol > R.repeatDelai && (this.mode === 'regard' || this.sourisEnfoncee)) this.continu(h.userData.action, dt);
+        if (this.mode === 'regard' && this.verrou !== h && !(estBouton && h.userData.continu)) {
+          const f = estBouton ? R.fuseBouton : R.fusePiece, k = clamp(this.tSurvol / f, 0, 1);
+          this.majAnneau(k);
+          if (estBouton) h.userData.set('progres', Math.round(k * 20) / 20);
+          if (k >= 1) { this.activer(); this.majAnneau(0); if (estBouton) h.userData.set('progres', 0); }
+        } else this.majAnneau(0);
+      } else this.majAnneau(0);
+      // inspection
+      const I = this.insp;
+      if (I) {
+        I.k = clamp(I.k + I.sens * dt / 0.7, 0, 1);
+        const e = ease(I.k);
+        this.pivot.position.lerpVectors(I.de, R.posInspect, e);
+        if (I.auto && I.sens > 0) I.ry += R.autoRot * dt * Math.min(1, I.auto += dt * 0.2);
+        const sc = 1 + (I.s1 * I.zoom - 1) * e;
+        this.pivot.scale.setScalar(sc);
+        this.pivot.rotation.set(I.rx * e, I.ry * e, 0, 'YXZ');
+        if (I.sens < 0 && I.k === 0) this.finInspection();
+      }
+      // animation pédagogique
+      if (this.anim && this.ui.visible) {
+        this.tAnim += dt;
+        if (this.frame % 2 === 0) {
+          window.INDUCTA_ANIM.fonctions[this.anim](this.animCanvas.getContext('2d'), 1200, 800, this.tAnim);
+          this.animTex.needsUpdate = true;
+        }
+      }
+    },
+    majAnneau(k) {
+      const q = Math.round(k * 30) / 30;
+      if (q === this.kAnneau) return; this.kAnneau = q;
+      this.anneau.visible = q > 0;
+      if (q > 0) { this.anneau.geometry.dispose(); this.anneau.geometry = new THREE.RingGeometry(0.011, 0.015, 32, 1, 0, q * 2 * Math.PI); }
+    }
+  });
+})();

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><pattern id="h0" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fbf8f1"/><line x1="0" y1="0" x2="0" y2="7" stroke="#1d232b" stroke-width="0.9"/></pattern><pattern id="h1" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(-45)"><rect width="7" height="7" fill="#fbf8f1"/><line x1="0" y1="0" x2="0" y2="7" stroke="#1d232b" stroke-width="0.9"/></pattern><pattern id="h2" patternUnits="userSpaceOnUse" width="4" height="4" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fbf8f1"/><line x1="0" y1="0" x2="0" y2="4" stroke="#1d232b" stroke-width="0.9"/></pattern><pattern id="h3" patternUnits="userSpaceOnUse" width="11" height="11" patternTransform="rotate(-45)"><rect width="11" height="11" fill="#fbf8f1"/><line x1="0" y1="0" x2="0" y2="11" stroke="#1d232b" stroke-width="0.9"/></pattern><pattern id="h4" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(0)"><rect width="6" height="6" fill="#fbf8f1"/><line x1="0" y1="0" x2="0" y2="6" stroke="#1d232b" stroke-width="0.9"/></pattern><pattern id="h5" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(90)"><rect width="6" height="6" fill="#fbf8f1"/><line x1="0" y1="0" x2="0" y2="6" stroke="#1d232b" stroke-width="0.9"/></pattern></defs>
+<rect width="1200" height="800" fill="#fbf8f1"/>
+<rect x="14" y="14" width="1172" height="772" fill="none" stroke="#1d232b" stroke-width="2.5"/>
+<text x="40" y="66" font-size="34" font-weight="bold" fill="#1d232b">01 — Clavette</text>
+<text x="40" y="100" font-size="22" fill="#55606b">Clavette parallèle — vue longitudinale et section</text>
+<line x1="14" y1="118" x2="1186" y2="118" stroke="#1d232b" stroke-width="1.5"/>
+<g>
+<path d="M688.4,433.1 L690.9,432.1 L692.0,429.5 L692.0,364.5 L690.9,361.9 L688.4,360.9 L63.6,360.9 L61.1,361.9 L60.0,364.5 L60.0,429.5 L61.1,432.1 L63.6,433.1 L688.4,433.1 Z" fill="url(#h0)" fill-rule="evenodd" stroke="#1d232b" stroke-width="1.4" stroke-linejoin="round"/>
+<text x="376" y="694" font-size="20" text-anchor="middle" fill="#1d232b" font-style="italic">Vue longitudinale (coupe A–A)</text>
+</g>
+<g>
+<path d="M736.8,238.6 L732.0,250.1 L732.0,543.9 L736.8,555.4 L748.3,560.2 L1123.7,560.2 L1135.2,555.4 L1140.0,543.9 L1140.0,250.1 L1135.2,238.6 L1123.7,233.8 L748.3,233.8 L736.8,238.6 Z" fill="url(#h0)" fill-rule="evenodd" stroke="#1d232b" stroke-width="1.4" stroke-linejoin="round"/>
+<text x="936" y="694" font-size="20" text-anchor="middle" fill="#1d232b" font-style="italic">Section B–B</text>
+</g>
+<line x1="712" y1="142" x2="712" y2="692" stroke="#c9c1ae" stroke-width="1"/>
+<rect x="14" y="716" width="1172" height="70" fill="#f1ece0" stroke="#1d232b" stroke-width="1.5"/>
+<line x1="720" y1="716" x2="720" y2="786" stroke="#1d232b" stroke-width="1"/>
+<text x="30" y="744" font-size="16" fill="#1d232b"><tspan font-weight="bold">INDUCTA</tspan> · Phase « Comprendre » · Moteur asynchrone triphasé à cage</text>
+<text x="30" y="770" font-size="13.5" fill="#55606b">Source : coupes calculées sur le modèle 3D INDUCTA (IEC 132M, 4 kW)</text>
+<text x="736" y="744" font-size="16" fill="#b03a2e" font-weight="bold">PROVISOIRE — à valider par Pr. Najah</text>
+<text x="736" y="770" font-size="13" fill="#55606b">Schéma pédagogique · non à l'échelle · aucune cote inventée</text>
+</svg>
