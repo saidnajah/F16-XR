@@ -64,16 +64,15 @@
   background="color: #1a1f27">
   <a-assets timeout="60000">
     <a-asset-item id="glb-moteur" src="modeles/moteur_f16.glb"></a-asset-item>
+    <a-asset-item id="glb-atelier" src="modeles/atelier.glb"></a-asset-item>
   </a-assets>
 
   <a-entity light="type: hemisphere; color: #ffffff; groundColor: #4a4f57; intensity: 0.9"></a-entity>
   <a-entity light="type: directional; intensity: 1.5" position="1.5 4 2.5"></a-entity>
   <a-entity light="type: directional; intensity: 0.55" position="-3 2 -1"></a-entity>
 
-  <!-- sol + établi -->
-  <a-circle radius="7" rotation="-90 0 0" color="#2a3038"></a-circle>
-  <a-box position="0 0.36 -1.55" width="2.9" depth="0.95" height="0.72" color="#3b4149"></a-box>
-  <a-box position="0 0.735 -1.55" width="3.0" depth="1.0" height="0.03" color="#6b5a43"></a-box>
+  <!-- atelier de travail (outils/atelier_f16.py) : sol, murs, établi dont le dessus est à 0,75 m -->
+  <a-entity id="atelier" gltf-model="#glb-atelier"></a-entity>
 
   <!-- le moteur (positionné par inducta.js) -->
   <!-- moteur F-16 : 4,85 m réels, affiché à l'échelle 0,32 (≈ 1,55 m) -->

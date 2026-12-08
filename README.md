@@ -17,6 +17,12 @@ Le moteur asynchrone est remplacé par le **turbofan du F-16** (type F100-PW-229
   turbines HP/BP, arbres, post-combustion, tuyère, carter, boîtier d'accessoires) ;
 - `dessins/f16/F01…F11.png` : vue isolée de chaque pièce, rendue dans Blender ;
 - bouton **Démarrer le moteur → Post-combustion → Arrêter** : rotors BP/HP, flamme et son synthétique.
+- **atelier de travail** autour du moteur (`modeles/atelier.glb`, 0,2 Mo) : établi, panneau à outils, servante,
+  étagères de pièces, porte de hangar, caisse de transport. Construit sous Blender par `outils/atelier_f16.py`
+  (`blender -b -P outils/atelier_f16.py -- <chemin de f16_engine.blend>`), qui écrit aussi `outils/atelier_f16.blend`
+  (atelier + moteur posé sur l'établi, à ouvrir dans Blender) et l'aperçu `outils/atelier_apercu.png`.
+
+![Atelier](outils/atelier_apercu.png)
 
 Les fiches du moteur asynchrone sont conservées dans `data/pieces_moteur_asynchrone.json`
 (avec `modeles/moteur_inducta.glb`) ; le bouton « Entrefer » n'apparaît que pour ce moteur.
