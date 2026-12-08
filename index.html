@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>INDUCTA – Comprendre le moteur asynchrone</title>
+<title>INDUCTA – Comprendre le moteur du F-16</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,8 +23,8 @@
 <div id="accueil">
   <div class="carte">
     <div class="logo">INDUCTA</div>
-    <h1>Comprendre le moteur asynchrone</h1>
-    <p class="sous">Phase 1 « Comprendre » · moteur triphasé à cage · prototype</p>
+    <h1>Comprendre le moteur du F-16</h1>
+    <p class="sous">Phase 1 « Comprendre » · turbofan à post-combustion (type F100-PW-229) · prototype</p>
     <div id="chargement">Chargement du moteur 3D… <span id="pc">0 %</span></div>
     <div class="boutons">
       <button id="b-3d" disabled>🖥️ Mode 3D (écran)</button>
@@ -63,7 +63,7 @@
   loading-screen="enabled: false"
   background="color: #1a1f27">
   <a-assets timeout="60000">
-    <a-asset-item id="glb-moteur" src="modeles/moteur_inducta.glb"></a-asset-item>
+    <a-asset-item id="glb-moteur" src="modeles/moteur_f16.glb"></a-asset-item>
   </a-assets>
 
   <a-entity light="type: hemisphere; color: #ffffff; groundColor: #4a4f57; intensity: 0.9"></a-entity>
@@ -76,7 +76,8 @@
   <a-box position="0 0.735 -1.55" width="3.0" depth="1.0" height="0.03" color="#6b5a43"></a-box>
 
   <!-- le moteur (positionné par inducta.js) -->
-  <a-entity id="moteur" gltf-model="#glb-moteur" position="0 1.17 -1.55" scale="1.25 1.25 1.25"></a-entity>
+  <!-- moteur F-16 : 4,85 m réels, affiché à l'échelle 0,32 (≈ 1,55 m) -->
+  <a-entity id="moteur" gltf-model="#glb-moteur" position="0 1.17 -1.55" scale="0.32 0.32 0.32"></a-entity>
 
   <!-- caméra dans un « rig » (le rig sert à recentrer la vue) -->
   <a-entity id="rig">

@@ -196,10 +196,19 @@
         this.groupes[p.id] = gr; ordre.push(gr);
       });
       ordre.sort((a, b) => b.max - a.max).forEach((gr, i) => (gr.pas = i));
+      // moteur F-16 : attelages BP / HP (propriété « spool » du modèle Blender) et flamme de post-combustion
+      this.rotors = []; this.flammes = []; this.regime = 0; this.nRot = 0; this.ab = 0; this.angBP = 0; this.angHP = 0;
+      this.racine.traverse(o => {
+        if (o.userData.spool) this.rotors.push({ o, hp: o.userData.spool === 'HP' });
+        if (o.userData.effet === 'flamme_pc') this.flammes.push({ o, k: o.name === 'flamme_pc' ? 1.2 : 1 });
+        if (o.isMesh && /^F16_flamme/.test(o.material.name)) {
+          o.material.blending = THREE.AdditiveBlending; o.material.depthWrite = false; o.material.transparent = true;
+        }
+      });
       this.nPas = ordre.length;
       this.construireUI();
       this.construireBadges();
-      this.construireEntrefer();
+      if (data.entrefer) this.construireEntrefer();
       this.etat = 'monte'; this.majUI();
       document.getElementById('chargement').textContent = 'Moteur chargé : ' + ordre.length + ' groupes de pièces (' + data.pieces.length + ' fiches).';
       ['b-3d', 'b-casque', 'b-xr'].forEach(id => (document.getElementById(id).disabled = false));
@@ -237,11 +246,14 @@
 
       // rangée principale (sous le moteur)
       this.rangee = new THREE.Group(); this.rangee.position.set(0, 0.95, -1.0); this.rangee.rotation.x = -0.42; sc.add(this.rangee);
-      const defs = [['ouvrir', 'Ouvrir le moteur'], ['liste', 'Liste des pièces'], ['entrefer', 'Entrefer'], ['centre', 'Recentrer'], ['quitter', 'Quitter le casque']];
+      const defs = [['ouvrir', 'Ouvrir le moteur'], ['liste', 'Liste des pièces']];
+      if (this.data.entrefer) defs.push(['entrefer', 'Entrefer']);
+      if (this.rotors.length) defs.push(['regime', 'Démarrer le moteur']);
+      defs.push(['centre', 'Recentrer'], ['quitter', 'Quitter le casque']);
       this.bPrincipaux = {};
       defs.forEach((d, i) => {
         const b = ajout(bouton(d[1], 0.26, 0.085, d[0], { fs: 58 }), this.rangee);
-        b.position.set((i - 2) * 0.285, 0, 0); this.bPrincipaux[d[0]] = b;
+        b.position.set((i - (defs.length - 1) / 2) * 0.285, 0, 0); this.bPrincipaux[d[0]] = b;
       });
 
       // étiquette de survol
@@ -393,6 +405,7 @@
       return Promise.resolve('inutile');
     },
     lancer(casque) {
+      this.initSon();
       document.getElementById('accueil').style.display = 'none';
       document.body.classList.add('lance');
       const tactile = 'ontouchstart' in window;
@@ -545,6 +558,7 @@
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
       else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
       else if (a === 'centre') this.recentrer();
+      else if (a === 'regime') { this.initSon(); this.regime = (this.regime + 1) % 3; }
       else if (a === 'quitter') this.setStereo(false);
       else if (a.startsWith('piece:')) { this.listeOuverte = false; this.inspecter(a.slice(6)); }
       else if (a === 'retour') { if (this.grand) this.basculerGrand(); else this.fermerInspection(); }
@@ -647,6 +661,7 @@
       this.bPrincipaux.ouvrir.userData.set('texte', ouvert ? 'Fermer le moteur' : 'Ouvrir le moteur');
       this.bPrincipaux.liste.userData.set('texte', this.listeOuverte ? 'Fermer la liste' : 'Liste des pièces');
       this.bPrincipaux.quitter.visible = st;
+      if (this.bPrincipaux.regime) this.bPrincipaux.regime.userData.set('texte', ['Démarrer le moteur', 'Post-combustion', 'Arrêter le moteur'][this.regime]);
       this.rangee.visible = this.etat !== 'inspect';
       this.liste.visible = this.listeOuverte && this.etat !== 'inspect';
       this.ui.visible = this.etat === 'inspect';
@@ -661,7 +676,7 @@
         this.fiche.visible = !this.grand; this.pivot.visible = !this.grand; this.rangeeI.visible = !this.grand;
       }
       const choix = regard ? 'garde le regard dessus (ou appuie sur le bouton)' : 'clique ou touche';
-      let titre = 'INDUCTA — Comprendre le moteur asynchrone', txt;
+      let titre = 'INDUCTA — ' + (this.data.titre || 'Comprendre le moteur asynchrone'), txt;
       if (this.etat === 'chargement') txt = 'Chargement…';
       else if (this.etat === 'inspect' && this.insp) {
         const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;
@@ -707,6 +722,8 @@
         if (this.badges.visible) this.badges.children.forEach(b => b.lookAt(pc));
         if (this.etiquette.visible) this.etiquette.lookAt(pc);
       }
+      // moteur F-16 en marche : rotors, flamme, son
+      if (this.rotors.length) this.majRegime(dt);
       // manette / clavier
       this.lireManette(dt);
       // survol (20 fois par seconde suffit)
@@ -743,6 +760,47 @@
           this.animTex.needsUpdate = true;
         }
       }
+    },
+    majRegime(dt) {
+      const tN = this.regime ? 1 : 0, tAB = this.regime === 2 && this.nRot > 0.9 ? 1 : 0;
+      this.nRot += (tN - this.nRot) * (1 - Math.exp(-dt * (this.regime ? 0.7 : 0.3)));
+      this.ab += (tAB - this.ab) * (1 - Math.exp(-dt * 3));
+      if (this.nRot < 0.001) this.nRot = 0;
+      this.angBP -= this.nRot * 18 * dt; this.angHP -= this.nRot * 28 * dt;
+      for (const r of this.rotors) r.o.rotation.x = r.hp ? this.angHP : this.angBP;
+      const w = 1 + 0.05 * Math.sin(this.horloge * 37) * Math.sin(this.horloge * 23);
+      for (const f of this.flammes) f.o.scale.set(Math.max(this.ab * w, 0.001), 0.001 + this.ab * f.k, 0.001 + this.ab * f.k);
+      this.majSon();
+    },
+    /* son synthétique du moteur (Web Audio) : grondement + sifflement du compresseur + rugissement de la PC */
+    initSon() {
+      if (!this.rotors || !this.rotors.length) return;
+      if (this.son) { this.son.ctx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const ctx = new AC(), sr = ctx.sampleRate, maitre = ctx.createGain(); maitre.gain.value = 0.7; maitre.connect(ctx.destination);
+      const bruit = brun => {
+        const b = ctx.createBuffer(1, sr * 2, sr), d = b.getChannelData(0); let der = 0;
+        for (let i = 0; i < d.length; i++) { const x = Math.random() * 2 - 1; if (brun) { der = (der + 0.02 * x) / 1.02; d[i] = der * 3.5; } else d[i] = x; }
+        const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s;
+      };
+      const pb = ctx.createBiquadFilter(); pb.type = 'lowpass';
+      const grond = ctx.createGain(); grond.gain.value = 0; bruit(true).connect(pb).connect(grond).connect(maitre);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
+      const rug = ctx.createGain(); rug.gain.value = 0; bruit(false).connect(bp).connect(rug).connect(maitre);
+      const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.start();
+      const fs = ctx.createBiquadFilter(); fs.type = 'bandpass'; fs.Q.value = 6;
+      const siff = ctx.createGain(); siff.gain.value = 0; osc.connect(fs).connect(siff).connect(maitre);
+      this.son = { ctx, pb, grond, rug, osc, fs, siff };
+    },
+    majSon() {
+      const S = this.son; if (!S) return;
+      const t = S.ctx.currentTime, k = 0.1, n = this.nRot, ab = this.ab;
+      S.grond.gain.setTargetAtTime(n * 0.7 + ab * 0.5, t, k);
+      S.pb.frequency.setTargetAtTime(150 + n * 900, t, k);
+      S.rug.gain.setTargetAtTime(n * 0.08 + ab * 0.35, t, k);
+      S.osc.frequency.setTargetAtTime(180 + n * 2400, t, k);
+      S.fs.frequency.setTargetAtTime(180 + n * 2400, t, k);
+      S.siff.gain.setTargetAtTime(n * n * 0.05, t, k);
     },
     majAnneau(k) {
       const q = Math.round(k * 30) / 30;

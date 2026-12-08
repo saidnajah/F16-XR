@@ -7,6 +7,20 @@ avec son **dessin 2D** et, pour certaines pièces, une **animation** du phénom�
 
 > **Contenu pédagogique provisoire** — fiches, dessins et animations sont à valider par Pr. Najah.
 
+## Version « moteur du F-16 » (branche `feature/moteur-f16`)
+
+Le moteur asynchrone est remplacé par le **turbofan du F-16** (type F100-PW-229) construit sous Blender
+(dépôt `saidnajah/f16-engine-xr`). Même parcours : ouvrir le moteur, choisir une pièce, fiche + image.
+
+- `modeles/moteur_f16.glb` : modèle Blender, 11 groupes `F01`…`F11`, compressé Draco (0,7 Mo) ;
+- `data/pieces.json` : 11 fiches (entrée d'air, soufflante, compresseur HP, chambre de combustion,
+  turbines HP/BP, arbres, post-combustion, tuyère, carter, boîtier d'accessoires) ;
+- `dessins/f16/F01…F11.png` : vue isolée de chaque pièce, rendue dans Blender ;
+- bouton **Démarrer le moteur → Post-combustion → Arrêter** : rotors BP/HP, flamme et son synthétique.
+
+Les fiches du moteur asynchrone sont conservées dans `data/pieces_moteur_asynchrone.json`
+(avec `modeles/moteur_inducta.glb`) ; le bouton « Entrefer » n'apparaît que pour ce moteur.
+
 ## Lancer
 
 - **En ligne (iPhone / Android)** : la page doit être servie en **HTTPS** (GitHub Pages) pour que le téléphone

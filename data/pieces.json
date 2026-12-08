@@ -1,895 +1,258 @@
 {
- "version": "1.0",
- "date": "2026-11-30",
+ "version": "2.0",
+ "date": "2026-12-08",
  "statut": "Contenu provisoire — à valider par Pr. Said Najah",
- "modele": "modeles/moteur_inducta.glb",
- "modeleSource": "moteur_eclate/moteur_eclate.py (IEC 132M, 4 kW) — export INDUCTA",
+ "moteur": "f16",
+ "titre": "Comprendre le moteur du F-16",
+ "modele": "modeles/moteur_f16.glb",
+ "modeleSource": "f16_engine.blend (turbofan type F100-PW-229, modèle pédagogique) — dépôt saidnajah/f16-engine-xr",
  "decalageEclate": [
-  -0.44937,
-  -0.07919,
-  -0.02942
+  -0.135,
+  0,
+  0
  ],
- "tailleMonte": [
-  0.4979,
-  0.3684,
-  0.3452
- ],
- "tailleEclate": [
-  1.864,
-  0.6308,
-  0.4564
- ],
- "entrefer": {
-  "r_rotor_m": 0.0676,
-  "r_alesage_stator_m": 0.068,
-  "longueur_m": 0.14,
-  "centre": [
-   0.00904,
-   -0.04589,
-   -0.03662
-  ]
- },
  "pieces": [
   {
-   "id": "P01",
+   "id": "F01",
    "num": "01",
-   "name": "Clavette",
-   "role": "Assure la transmission du couple entre l'arbre moteur et un élément monté sur celui-ci, comme une poulie.",
-   "material": "Acier.",
-   "courseLink": "Liaison arbre-moyeu et transmission mécanique.",
-   "model": "Clavette 10 × 8 × 70",
-   "drawing": "dessins/P01.png",
-   "drawingSvg": "dessins/P01.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Entrée d'air et aubes directrices (IGV)",
+   "role": "Guide l'air vers la soufflante avec le bon angle ; le cône d'entrée répartit le flux et les aubes directrices à calage variable évitent le pompage aux bas régimes.",
+   "material": "Alliage de titane (aubes), composite ou aluminium (cône).",
+   "courseLink": "Écoulement d'un fluide, angle d'incidence, décrochage et pompage.",
+   "model": "Cône + 22 aubes directrices",
+   "drawing": "dessins/f16/F01.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P01_00"
+    "F01"
    ],
    "explode": {
-    "P01_00": [
-     0.0,
-     0.034,
-     -0.0
+    "F01": [
+     -1.15,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P02",
+   "id": "F02",
    "num": "02",
-   "name": "Flasque avant",
-   "role": "Ferme la partie avant du moteur, supporte le roulement et participe au centrage du rotor.",
-   "material": "Fonte ou alliage d'aluminium.",
-   "courseLink": "Assemblage mécanique, centrage et guidage en rotation.",
-   "model": "Flasque côté accouplement",
-   "drawing": "dessins/P02.png",
-   "drawingSvg": "dessins/P02.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Soufflante (compresseur basse pression)",
+   "role": "Trois étages qui accélèrent un grand débit d'air. Une partie passe dans le cœur, le reste contourne par le canal de dérivation (taux de dilution ≈ 0,36).",
+   "material": "Alliage de titane (aubes et disques).",
+   "courseLink": "Compression, débit massique, taux de dilution, arbre basse pression (N1).",
+   "model": "3 rotors + 3 stators",
+   "drawing": "dessins/f16/F02.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P02_00"
+    "F02"
    ],
    "explode": {
-    "P02_00": [
-     -0.27845,
-     0.0,
-     -0.0
+    "F02": [
+     -0.72,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P03",
+   "id": "F03",
    "num": "03",
-   "name": "Roulement avant",
-   "role": "Guide l'arbre en rotation et réduit les frottements entre les parties fixes et mobiles.",
-   "material": "Acier à roulements.",
-   "courseLink": "Liaison pivot, frottement et guidage en rotation.",
-   "model": "Roulement à billes 6308-2RS",
-   "drawing": "dessins/P03.png",
-   "drawingSvg": "dessins/P03.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Compresseur haute pression",
+   "role": "Dix étages axiaux qui augmentent fortement la pression de l'air du cœur avant la combustion (taux global ≈ 32:1).",
+   "material": "Titane pour les premiers étages, superalliage base nickel pour les derniers (plus chauds).",
+   "courseLink": "Cycle de Brayton, rapport de compression, travail de compression, arbre HP (N2).",
+   "model": "10 rotors + 10 stators",
+   "drawing": "dessins/f16/F03.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P03_00",
-    "P03_01",
-    "P03_02",
-    "P03_03",
-    "P03_04",
-    "P03_05",
-    "P03_06"
+    "F03"
    ],
    "explode": {
-    "P03_00": [
-     -0.163,
-     0.0,
-     -0.0
-    ],
-    "P03_01": [
-     -0.163,
-     0.0,
-     -0.0
-    ],
-    "P03_02": [
-     -0.163,
-     0.0,
-     -0.0
-    ],
-    "P03_03": [
-     -0.163,
-     0.0,
-     -0.0
-    ],
-    "P03_04": [
-     -0.163,
-     0.0,
-     -0.0
-    ],
-    "P03_05": [
-     -0.163,
-     0.0,
-     -0.0
-    ],
-    "P03_06": [
-     -0.176,
-     0.0,
-     -0.0
+    "F03": [
+     -0.3,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P04",
+   "id": "F04",
    "num": "04",
-   "name": "Arbre moteur",
-   "role": "Transmet le couple et la puissance mécanique du rotor vers la machine entraînée.",
-   "material": "Acier.",
-   "courseLink": "Couple mécanique, vitesse de rotation et puissance mécanique.",
-   "model": "Arbre en acier C45",
-   "drawing": "dessins/P04.png",
-   "drawingSvg": "dessins/P04.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Chambre de combustion annulaire",
+   "role": "Le carburant est injecté, mélangé à l'air comprimé et brûlé. Les gaz sortent à plus de 1 300 °C vers la turbine.",
+   "material": "Superalliage base nickel avec revêtement de barrière thermique.",
+   "courseLink": "Combustion, apport de chaleur à pression constante, rendement thermique.",
+   "model": "Chemises interne/externe + 18 injecteurs",
+   "drawing": "dessins/f16/F04.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P04_00"
+    "F04"
    ],
    "explode": {
-    "P04_00": [
-     0.0,
-     0.0,
-     -0.0
+    "F04": [
+     0,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P05",
+   "id": "F05",
    "num": "05",
-   "name": "Circuit magnétique du rotor",
-   "role": "Canalise le flux magnétique et participe à la production du couple électromagnétique.",
-   "material": "Tôles d'acier électrique isolées entre elles.",
-   "courseLink": "Circuit magnétique, induction électromagnétique et pertes par courants de Foucault.",
-   "model": "Paquet de tôles du rotor",
-   "drawing": "dessins/P05.png",
-   "drawingSvg": "dessins/P05.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Turbine haute pression",
+   "role": "Deux étages qui récupèrent l'énergie des gaz chauds pour entraîner le compresseur HP. Les aubes sont refroidies par de l'air prélevé au compresseur.",
+   "material": "Superalliage base nickel monocristallin, aubes refroidies.",
+   "courseLink": "Détente, conversion énergie thermique → mécanique, refroidissement des aubes.",
+   "model": "2 distributeurs + 2 rotors",
+   "drawing": "dessins/f16/F05.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P05_00"
+    "F05"
    ],
    "explode": {
-    "P05_00": [
-     0.0,
-     0.0,
-     -0.0
+    "F05": [
+     0.3,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P06",
+   "id": "F06",
    "num": "06",
-   "name": "Barres rotoriques",
-   "role": "Sont parcourues par des courants induits qui contribuent à la production du couple électromagnétique.",
-   "material": "Aluminium ou cuivre.",
-   "courseLink": "Induction électromagnétique et loi de Lenz.",
-   "model": "28 barres en aluminium injecté",
-   "drawing": "dessins/P06.png",
-   "drawingSvg": "dessins/P06.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D + schéma de cours",
+   "name": "Turbine basse pression",
+   "role": "Deux étages qui entraînent la soufflante par l'arbre basse pression, concentrique à l'arbre HP.",
+   "material": "Superalliage base nickel.",
+   "courseLink": "Détente, puissance sur l'arbre, double attelage (N1 / N2).",
+   "model": "2 distributeurs + 2 rotors",
+   "drawing": "dessins/f16/F06.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P06_00"
+    "F06"
    ],
    "explode": {
-    "P06_00": [
-     0.0,
-     0.0,
-     -0.0
+    "F06": [
+     0.6,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P07",
+   "id": "F07",
    "num": "07",
-   "name": "Anneaux de court-circuit",
-   "role": "Relient les barres rotoriques à leurs extrémités pour former un circuit électrique fermé appelé cage d'écureuil.",
-   "material": "Aluminium ou cuivre.",
-   "courseLink": "Constitution du rotor à cage et circulation des courants induits.",
-   "model": "2 anneaux avec ailettes + masselottes d'équilibrage",
-   "drawing": "dessins/P07.png",
-   "drawingSvg": "dessins/P07.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D + schéma de cours",
+   "name": "Arbres basse et haute pression",
+   "role": "Deux arbres concentriques qui tournent à des vitesses différentes : l'arbre BP relie soufflante et turbine BP, l'arbre HP relie compresseur et turbine HP.",
+   "material": "Acier à haute résistance, alliage de titane.",
+   "courseLink": "Transmission de puissance, couple, vitesse de rotation (N1 ≈ 10 000, N2 ≈ 14 000 tr/min).",
+   "model": "Arbre BP + arbre HP",
+   "drawing": "dessins/f16/F07.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P07_00",
-    "P07_01"
+    "F07"
    ],
    "explode": {
-    "P07_00": [
-     0.0,
-     0.0,
-     -0.0
-    ],
-    "P07_01": [
-     0.0,
-     0.0,
-     -0.0
+    "F07": [
+     0,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P08",
+   "id": "F08",
    "num": "08",
-   "name": "Circuit magnétique du stator",
-   "role": "Canalise le flux magnétique créé par les bobinages et comporte des encoches qui accueillent les conducteurs.",
-   "material": "Tôles d'acier électrique isolées entre elles.",
-   "courseLink": "Circuit magnétique, flux magnétique et réduction des courants de Foucault.",
-   "model": "Paquet de tôles, 36 encoches",
-   "drawing": "dessins/P08.png",
-   "drawingSvg": "dessins/P08.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Post-combustion (réchauffe)",
+   "role": "Du carburant est réinjecté dans les gaz après la turbine et brûlé grâce aux accroche-flammes : la poussée passe d'environ 79 kN à 129 kN, avec une forte consommation.",
+   "material": "Superalliages et aciers réfractaires, chemise perforée refroidie.",
+   "courseLink": "Seconde combustion, poussée, consommation spécifique.",
+   "model": "Cône d'échappement, rampes d'injection, accroche-flammes",
+   "drawing": "dessins/f16/F08.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P08_00",
-    "P08_01"
+    "F08"
    ],
    "explode": {
-    "P08_00": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P08_01": [
-     0.47122,
-     0.0,
-     -0.0
+    "F08": [
+     1.0,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P09",
+   "id": "F09",
    "num": "09",
-   "name": "Bobinage statorique",
-   "role": "Produit un champ magnétique tournant lorsqu'il est alimenté par un système électrique triphasé.",
-   "material": "Conducteurs en cuivre isolés.",
-   "courseLink": "Courant alternatif triphasé, champ tournant et vitesse de synchronisme.",
-   "model": "Bobinage triphasé, isolants, frettage, 6 fils de sortie",
-   "drawing": "dessins/P09.png",
-   "drawingSvg": "dessins/P09.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D + schéma de cours",
+   "name": "Tuyère convergente-divergente",
+   "role": "Des volets mobiles actionnés par vérins adaptent la section de sortie : fermés au régime militaire, ouverts en post-combustion, pour accélérer les gaz au mieux.",
+   "material": "Superalliage base nickel, composites céramiques pour les volets.",
+   "courseLink": "Détente dans une tuyère, vitesse d'éjection, principe d'action-réaction.",
+   "model": "32 volets + anneau de vérins",
+   "drawing": "dessins/f16/F09.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P09_00",
-    "P09_01",
-    "P09_02",
-    "P09_03",
-    "P09_04",
-    "P09_05",
-    "P09_06",
-    "P09_07",
-    "P09_08",
-    "P09_09",
-    "P09_10",
-    "P09_11"
+    "F09"
    ],
    "explode": {
-    "P09_00": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_01": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_02": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_03": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_04": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_05": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_06": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_07": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_08": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_09": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_10": [
-     0.47122,
-     0.0,
-     -0.0
-    ],
-    "P09_11": [
-     0.47122,
-     0.0,
-     -0.0
+    "F09": [
+     1.45,
+     0,
+     0
     ]
    }
   },
   {
-   "id": "P10",
+   "id": "F10",
    "num": "10",
-   "name": "Carcasse",
-   "role": "Protège les composants internes, supporte le stator et facilite l'évacuation de la chaleur.",
-   "material": "Fonte ou alliage d'aluminium.",
-   "courseLink": "Structure mécanique, protection et dissipation thermique.",
-   "model": "Carcasse à ailettes en fonte, pattes (forme B3)",
-   "drawing": "dessins/P10.png",
-   "drawingSvg": "dessins/P10.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Carter externe et canal de dérivation",
+   "role": "Enveloppe structurelle du moteur. Elle forme le canal où circule l'air froid de la soufflante jusqu'à la post-combustion.",
+   "material": "Alliage de titane, composites.",
+   "courseLink": "Structure, écoulement de dérivation, refroidissement.",
+   "model": "Carter, brides et tuyauteries",
+   "drawing": "dessins/f16/F10.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P10_00",
-    "P10_01",
-    "P10_02"
+    "F10"
    ],
    "explode": {
-    "P10_00": [
-     0.83009,
-     0.0,
-     -0.0
-    ],
-    "P10_01": [
-     0.83009,
-     0.048,
-     -0.0
-    ],
-    "P10_02": [
-     0.83009,
-     -0.022,
-     -0.0
+    "F10": [
+     0,
+     1.15,
+     0
     ]
    }
   },
   {
-   "id": "P11",
+   "id": "F11",
    "num": "11",
-   "name": "Roulement arrière",
-   "role": "Supporte l'arbre à l'arrière du moteur et contribue à son guidage en rotation.",
-   "material": "Acier à roulements.",
-   "courseLink": "Liaison pivot et maintien de l'axe de rotation.",
-   "model": "Roulement à billes 6208-2RS",
-   "drawing": "dessins/P11.png",
-   "drawingSvg": "dessins/P11.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
+   "name": "Boîtier d'accessoires",
+   "role": "Entraîné par l'arbre HP via un arbre radial, il fait tourner les pompes carburant, huile et hydraulique, l'alternateur, et reçoit le démarreur.",
+   "material": "Alliage d'aluminium ou de magnésium (carter), acier (engrenages).",
+   "courseLink": "Transmission par engrenages, prise de mouvement, systèmes auxiliaires.",
+   "model": "Boîtier, 3 pompes, alternateur, arbre radial",
+   "drawing": "dessins/f16/F11.png",
+   "source": "Fiche : rédaction INDUCTA (8/12/2026). Image : vue isolée du modèle Blender",
    "validationStatus": "provisoire",
    "nodes": [
-    "P11_00",
-    "P11_01",
-    "P11_02",
-    "P11_03",
-    "P11_04",
-    "P11_05",
-    "P11_06"
+    "F11"
    ],
    "explode": {
-    "P11_00": [
-     0.1267,
-     0.0,
-     -0.0
-    ],
-    "P11_01": [
-     0.1267,
-     0.0,
-     -0.0
-    ],
-    "P11_02": [
-     0.1267,
-     0.0,
-     -0.0
-    ],
-    "P11_03": [
-     0.1267,
-     0.0,
-     -0.0
-    ],
-    "P11_04": [
-     0.1267,
-     0.0,
-     -0.0
-    ],
-    "P11_05": [
-     0.1267,
-     0.0,
-     -0.0
-    ],
-    "P11_06": [
-     0.1157,
-     0.0,
-     -0.0
+    "F11": [
+     0,
+     -0.25,
+     0
     ]
    }
-  },
-  {
-   "id": "P12",
-   "num": "12",
-   "name": "Flasque arrière",
-   "role": "Ferme la partie arrière du moteur, supporte le roulement arrière et participe au centrage du rotor.",
-   "material": "Fonte ou alliage d'aluminium.",
-   "courseLink": "Assemblage, centrage et guidage mécanique.",
-   "model": "Flasque côté ventilateur",
-   "drawing": "dessins/P12.png",
-   "drawingSvg": "dessins/P12.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "P12_00"
-   ],
-   "explode": {
-    "P12_00": [
-     0.96989,
-     0.0,
-     -0.0
-    ]
-   }
-  },
-  {
-   "id": "P13",
-   "num": "13",
-   "name": "Ventilateur",
-   "role": "Génère un flux d'air qui refroidit la surface extérieure du moteur pendant son fonctionnement.",
-   "material": "Plastique technique ou métal.",
-   "courseLink": "Pertes énergétiques, échauffement et refroidissement.",
-   "model": "Ventilateur en polyamide",
-   "drawing": "dessins/P13.png",
-   "drawingSvg": "dessins/P13.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "P13_00",
-    "P13_01"
-   ],
-   "explode": {
-    "P13_00": [
-     1.01089,
-     0.0,
-     -0.0
-    ],
-    "P13_01": [
-     1.01089,
-     0.03,
-     -0.0
-    ]
-   }
-  },
-  {
-   "id": "P14",
-   "num": "14",
-   "name": "Capot du ventilateur",
-   "role": "Protège l'utilisateur contre le contact avec le ventilateur et contribue à orienter le flux d'air.",
-   "material": "Acier ou plastique technique.",
-   "courseLink": "Sécurité mécanique et ventilation.",
-   "model": "Capot en tôle d'acier perforée",
-   "drawing": "dessins/P14.png",
-   "drawingSvg": "dessins/P14.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "P14_00",
-    "P14_01",
-    "P14_02",
-    "P14_03"
-   ],
-   "explode": {
-    "P14_00": [
-     1.13239,
-     0.0,
-     -0.0
-    ],
-    "P14_01": [
-     1.13239,
-     0.032,
-     -0.0
-    ],
-    "P14_02": [
-     1.13239,
-     -0.016,
-     0.02771
-    ],
-    "P14_03": [
-     1.13239,
-     -0.016,
-     -0.02771
-    ]
-   }
-  },
-  {
-   "id": "P15",
-   "num": "15",
-   "name": "Boîte à bornes",
-   "role": "Protège les connexions électriques reliant le moteur au réseau d'alimentation.",
-   "material": "Métal ou polymère.",
-   "courseLink": "Alimentation électrique et protection des connexions.",
-   "model": "Boîte en aluminium, joints, couvercle, presse-étoupe, câble 4G2,5",
-   "drawing": "dessins/P15.png",
-   "drawingSvg": "dessins/P15.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "P15_00",
-    "P15_01",
-    "P15_02",
-    "P15_03",
-    "P15_04",
-    "P15_05",
-    "P15_06",
-    "P15_07",
-    "P15_08",
-    "P15_09",
-    "P15_10",
-    "P15_11",
-    "P15_12",
-    "P15_13",
-    "P15_14"
-   ],
-   "explode": {
-    "P15_00": [
-     0.83009,
-     0.045,
-     -0.0
-    ],
-    "P15_01": [
-     0.83009,
-     0.02,
-     -0.0
-    ],
-    "P15_02": [
-     0.83009,
-     0.185,
-     -0.0
-    ],
-    "P15_03": [
-     0.83009,
-     0.2,
-     -0.0
-    ],
-    "P15_04": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_05": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_06": [
-     0.83009,
-     0.045,
-     0.05
-    ],
-    "P15_07": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_08": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_09": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_10": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_11": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_12": [
-     0.83009,
-     0.045,
-     0.085
-    ],
-    "P15_13": [
-     0.83009,
-     0.135,
-     -0.0
-    ],
-    "P15_14": [
-     0.83009,
-     0.235,
-     -0.0
-    ]
-   }
-  },
-  {
-   "id": "P16",
-   "num": "16",
-   "name": "Plaque à bornes",
-   "role": "Permet le raccordement des extrémités des enroulements statoriques à l'alimentation électrique.",
-   "material": "Support isolant et bornes conductrices métalliques.",
-   "courseLink": "Alimentation triphasée et identification des six bornes U1, V1, W1, U2, V2 et W2.",
-   "model": "6 goujons M6 en laiton + borne de terre (PE)",
-   "drawing": "dessins/P16.png",
-   "drawingSvg": "dessins/P16.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : coupe du modèle 3D + schéma de cours",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "P16_00",
-    "P16_01",
-    "P16_02",
-    "P16_03",
-    "P16_04"
-   ],
-   "explode": {
-    "P16_00": [
-     0.83009,
-     0.15,
-     -0.0
-    ],
-    "P16_01": [
-     0.83009,
-     0.15,
-     -0.0
-    ],
-    "P16_02": [
-     0.83009,
-     0.192,
-     -0.0
-    ],
-    "P16_03": [
-     0.83009,
-     0.205,
-     -0.0
-    ],
-    "P16_04": [
-     0.83009,
-     0.14,
-     -0.0
-    ]
-   }
-  },
-  {
-   "id": "P17",
-   "num": "17",
-   "name": "Barrettes de couplage",
-   "role": "Relient les bornes du moteur pour réaliser un couplage étoile ou triangle adapté à la tension d'alimentation et aux caractéristiques du moteur.",
-   "material": "Cuivre ou laiton.",
-   "courseLink": "Couplages étoile (Y) et triangle (Δ).",
-   "model": "Barrettes en laiton, placées en TRIANGLE",
-   "drawing": "dessins/P17.png",
-   "drawingSvg": "dessins/P17.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : schéma de cours",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "P17_00"
-   ],
-   "explode": {
-    "P17_00": [
-     0.83009,
-     0.18,
-     -0.0
-    ]
-   }
-  },
-  {
-   "id": "P18",
-   "num": "18",
-   "name": "Plaque signalétique",
-   "role": "Indique les caractéristiques nominales du moteur : puissance, tension, courant, fréquence et vitesse de rotation.",
-   "material": "Support métallique ou polymère imprimé.",
-   "courseLink": "Lecture des caractéristiques nominales et choix d'un moteur électrique.",
-   "model": "4 kW · Δ 400 V / Y 690 V · 1440 tr/min",
-   "drawing": "dessins/P18.png",
-   "drawingSvg": "dessins/P18.svg",
-   "source": "Fiche : plan ChatGPT (30/11/2026). Dessin : schéma de cours",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "P18_00",
-    "P18_01"
-   ],
-   "explode": {
-    "P18_00": [
-     0.83009,
-     0.0,
-     -0.0
-    ],
-    "P18_01": [
-     0.83009,
-     0.0,
-     -0.0
-    ]
-   }
-  },
-  {
-   "id": "PV",
-   "num": "+",
-   "name": "Fixations et étanchéité",
-   "role": "Maintiennent les pièces en place (circlips, tiges de montage, boulons de pied) et protègent les roulements (joint V-ring, rondelle ondulée).",
-   "material": "Acier, acier à ressort, caoutchouc.",
-   "courseLink": "Assemblage, liaisons et étanchéité.",
-   "model": "Circlips, rondelle ondulée, joint V-ring, 4 tiges M8, boulons de pied M10",
-   "drawing": null,
-   "drawingSvg": null,
-   "source": "Regroupement prévu par le plan (vis et éléments de fixation)",
-   "validationStatus": "provisoire",
-   "nodes": [
-    "PV_00",
-    "PV_01",
-    "PV_02",
-    "PV_03",
-    "PV_04",
-    "PV_05",
-    "PV_06",
-    "PV_07",
-    "PV_08",
-    "PV_09",
-    "PV_10",
-    "PV_11",
-    "PV_12",
-    "PV_13",
-    "PV_14",
-    "PV_15",
-    "PV_16",
-    "PV_17",
-    "PV_18"
-   ],
-   "explode": {
-    "PV_00": [
-     -0.20564,
-     0.0,
-     -0.0
-    ],
-    "PV_01": [
-     0.15664,
-     0.0,
-     -0.0
-    ],
-    "PV_02": [
-     0.91024,
-     0.0,
-     -0.0
-    ],
-    "PV_03": [
-     -0.31365,
-     0.0,
-     -0.0
-    ],
-    "PV_04": [
-     0.83009,
-     0.07071,
-     -0.07071
-    ],
-    "PV_05": [
-     0.84809,
-     0.07071,
-     -0.07071
-    ],
-    "PV_06": [
-     0.86409,
-     0.07071,
-     -0.07071
-    ],
-    "PV_07": [
-     0.83009,
-     0.07071,
-     0.07071
-    ],
-    "PV_08": [
-     0.84809,
-     0.07071,
-     0.07071
-    ],
-    "PV_09": [
-     0.86409,
-     0.07071,
-     0.07071
-    ],
-    "PV_10": [
-     0.83009,
-     -0.07071,
-     0.07071
-    ],
-    "PV_11": [
-     0.84809,
-     -0.07071,
-     0.07071
-    ],
-    "PV_12": [
-     0.86409,
-     -0.07071,
-     0.07071
-    ],
-    "PV_13": [
-     0.83009,
-     -0.07071,
-     -0.07071
-    ],
-    "PV_14": [
-     0.84809,
-     -0.07071,
-     -0.07071
-    ],
-    "PV_15": [
-     0.86409,
-     -0.07071,
-     -0.07071
-    ],
-    "PV_16": [
-     0.83009,
-     -0.052,
-     -0.0
-    ],
-    "PV_17": [
-     0.83009,
-     0.012,
-     -0.0
-    ],
-    "PV_18": [
-     0.83009,
-     0.026,
-     -0.0
-    ]
-   }
-  },
-  {
-   "id": "E",
-   "num": "E",
-   "name": "Entrefer",
-   "zone": true,
-   "role": "Espace qui sépare le stator et le rotor : il permet la rotation sans contact mécanique et le passage du flux magnétique entre les deux parties.",
-   "material": "Air.",
-   "courseLink": "Circuit magnétique et induction électromagnétique.",
-   "model": "Rayon rotor 67,6 mm · alésage stator 68,0 mm → ≈ 0,4 mm",
-   "drawing": "dessins/E.png",
-   "drawingSvg": "dessins/E.svg",
-   "source": "Rayons mesurés sur le modèle 3D + schéma explicatif",
-   "validationStatus": "provisoire",
-   "nodes": [],
-   "explode": {}
   }
  ]
 }
