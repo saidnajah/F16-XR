@@ -151,7 +151,7 @@
       this.textures = {}; this.anim = null; this.grand = false;
       this.manette = { prec: [] };
       this.horloge = 0;
-      const dataP = fetch('data/pieces.json').then(r => r.json());
+      const dataP = fetch('data/pieces.json', { cache: 'no-cache' }).then(r => r.json());
       const modeleP = new Promise((ok, ko) => {
         const m = document.querySelector('#moteur');
         m.addEventListener('model-loaded', () => ok(m));
