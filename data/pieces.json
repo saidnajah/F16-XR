@@ -35,7 +35,21 @@
    },
    "industrie": "Aubes directrices à calage variable, orientées par des vérins et un anneau de synchronisation sur ordre du régulateur numérique (DEEC). Fabrication : usinage de titane. Maintenance : inspection visuelle avant vol (corps étrangers, FOD), contrôle au boroscope.",
    "video": "https://www.youtube.com/results?search_query=turbofan+inlet+guide+vanes+variable+how+it+works",
-   "videoTitre": "Recherche YouTube : turbofan inlet guide vanes variable how it works"
+   "videoTitre": "Recherche YouTube : turbofan inlet guide vanes variable how it works",
+   "fabrication": {
+    "matiere": "Titane Ti-6Al-4V (aubes), aluminium 7075 (cône), composite carbone/époxy (carénage).",
+    "etapes": [
+     "Réception matière et certificat de coulée",
+     "Usinage 5 axes des profils d'aube depuis un brut forgé",
+     "Usinage des pivots et des douilles de calage",
+     "Grenaillage de précontrainte, puis peinture de protection",
+     "Montage sur l'anneau de synchronisation et réglage du calage",
+     "Essai de débattement des vérins"
+    ],
+    "moyens": "Centre d'usinage 5 axes, grenailleuse, banc de réglage angulaire.",
+    "tolerances": "Profil d'aube ± 0,05 mm · calage ± 0,25° · Ra 0,8 µm.",
+    "controles": "Machine à mesurer tridimensionnelle (MMT), ressuage, contrôle des angles."
+   }
   },
   {
    "id": "F02",
@@ -60,7 +74,21 @@
    },
    "industrie": "3 étages. Disques forgés en titane (forgeage isotherme), aubes usinées en 5 axes puis grenaillées. Chaque rotor est équilibré dynamiquement. Contrôles : ressuage et ultrasons ; les impacts d'objets (FOD) sont la première cause de dépose.",
    "video": "https://www.youtube.com/results?search_query=turbofan+fan+stage+how+it+works+animation",
-   "videoTitre": "Recherche YouTube : turbofan fan stage how it works animation"
+   "videoTitre": "Recherche YouTube : turbofan fan stage how it works animation",
+   "fabrication": {
+    "matiere": "Titane Ti-6Al-4V forgé (disques et aubes).",
+    "etapes": [
+     "Forgeage isotherme des disques et des ébauches d'aubes",
+     "Traitement thermique : mise en solution puis revenu",
+     "Usinage 5 axes des aubes et des alvéoles (queue d'aronde)",
+     "Grenaillage des pieds d'aube",
+     "Montage des aubes sur les disques",
+     "Équilibrage dynamique de chaque étage puis du rotor"
+    ],
+    "moyens": "Presse de forge isotherme, four sous vide, centre 5 axes, équilibreuse.",
+    "tolerances": "Profil ± 0,05 mm · bord d'attaque Ra ≤ 0,4 µm · balourd résiduel minimal.",
+    "controles": "Ultrasons des disques, ressuage fluorescent, MMT, mesure des fréquences propres."
+   }
   },
   {
    "id": "F03",
@@ -85,7 +113,21 @@
    },
    "industrie": "10 étages, rapport de pression global ≈ 32:1. Premiers stators à calage variable. Étages avant en titane, arrière en superalliage base nickel forgé. Revêtements anti-usure en bout d'aube. Maintenance : lavage du compresseur, inspection au boroscope.",
    "video": "https://www.youtube.com/results?search_query=axial+compressor+jet+engine+how+it+works+animation",
-   "videoTitre": "Recherche YouTube : axial compressor jet engine how it works animation"
+   "videoTitre": "Recherche YouTube : axial compressor jet engine how it works animation",
+   "fabrication": {
+    "matiere": "Titane Ti-6242 (étages avant), Inconel 718 (étages arrière).",
+    "etapes": [
+     "Forgeage puis usinage des disques ; brochage des alvéoles",
+     "Aubes forgées de précision puis usinées",
+     "Soudage par friction inertielle des disques en tambour",
+     "Projection plasma des revêtements abradables du carter",
+     "Montage du rotor et équilibrage",
+     "Réglage des stators à calage variable"
+    ],
+    "moyens": "Brocheuse, soudeuse par friction inertielle, cabine de projection plasma, équilibreuse.",
+    "tolerances": "Jeu en bout d'aube 0,2 à 0,5 mm · alvéoles ± 0,03 mm.",
+    "controles": "Ultrasons, radiographie des soudures, ressuage, boroscope après montage."
+   }
   },
   {
    "id": "F04",
@@ -110,7 +152,21 @@
    },
    "industrie": "Chemises en tôles de superalliage roulées et soudées, milliers de trous de refroidissement percés au laser (film d'air). Barrière thermique en zircone yttriée projetée plasma. Contrôles : boroscope (fissures, brûlures), réglage des injecteurs.",
    "video": "https://www.youtube.com/results?search_query=annular+combustion+chamber+jet+engine+animation",
-   "videoTitre": "Recherche YouTube : annular combustion chamber jet engine animation"
+   "videoTitre": "Recherche YouTube : annular combustion chamber jet engine animation",
+   "fabrication": {
+    "matiere": "Tôles Hastelloy X ou Haynes 188, injecteurs en acier inoxydable.",
+    "etapes": [
+     "Découpe et roulage des tôles",
+     "Soudage TIG ou laser des viroles",
+     "Perçage laser des milliers de trous de refroidissement",
+     "Sous-couche MCrAlY puis barrière thermique en zircone yttriée (plasma)",
+     "Brasage des injecteurs",
+     "Essai d'écoulement des injecteurs"
+    ],
+    "moyens": "Rouleuse, poste de soudage TIG/laser, laser de perçage, cabine plasma, banc d'écoulement.",
+    "tolerances": "Trous Ø 0,4 à 0,8 mm ± 0,05 · barrière thermique 0,25 à 0,4 mm.",
+    "controles": "Radiographie des soudures, débit et cône de pulvérisation, épaisseur du revêtement."
+   }
   },
   {
    "id": "F05",
@@ -135,7 +191,22 @@
    },
    "industrie": "Aubes monocristallines coulées à la cire perdue (fonderie de précision), canaux de refroidissement internes, trous percés au laser ou par électroérosion. Revêtements MCrAlY + barrière thermique. Disques en superalliage issu de la métallurgie des poudres. Durée de vie limitée par le fluage.",
    "video": "https://www.youtube.com/results?search_query=high+pressure+turbine+blade+cooling+jet+engine+animation",
-   "videoTitre": "Recherche YouTube : high pressure turbine blade cooling jet engine animation"
+   "videoTitre": "Recherche YouTube : high pressure turbine blade cooling jet engine animation",
+   "fabrication": {
+    "matiere": "Aubes en superalliage monocristallin base nickel ; disques en superalliage issu de poudres.",
+    "etapes": [
+     "Moule céramique et noyaux de refroidissement (cire perdue)",
+     "Coulée sous vide avec solidification dirigée (sélecteur monocristal)",
+     "Décochage et dissolution des noyaux",
+     "Perçage laser ou électroérosion des trous de film",
+     "Rectification des pieds en sapin",
+     "Revêtement MCrAlY + barrière thermique (EB-PVD)",
+     "Disques : poudre atomisée, compaction isostatique à chaud (HIP), forgeage, usinage"
+    ],
+    "moyens": "Four de coulée sous vide (Bridgman), HIP, électroérosion, rectifieuse, EB-PVD.",
+    "tolerances": "Pied d'aube ± 0,01 mm · orientation cristalline < 15°.",
+    "controles": "Orientation du cristal aux rayons X (Laue), radiographie, débit d'air de refroidissement."
+   }
   },
   {
    "id": "F06",
@@ -160,7 +231,21 @@
    },
    "industrie": "Aubes et distributeurs coulés en superalliage base nickel, disques forgés. Entraîne la soufflante par l'arbre BP. Contrôles : boroscope, mesure des jeux en bout d'aube, équilibrage du rotor BP.",
    "video": "https://www.youtube.com/results?search_query=low+pressure+turbine+turbofan+how+it+works",
-   "videoTitre": "Recherche YouTube : low pressure turbine turbofan how it works"
+   "videoTitre": "Recherche YouTube : low pressure turbine turbofan how it works",
+   "fabrication": {
+    "matiere": "Aubes en superalliage base nickel coulé, disques en Inconel 718 forgé.",
+    "etapes": [
+     "Coulée des aubes (solidification dirigée ou équiaxe)",
+     "Usinage et rectification des pieds",
+     "Usinage des disques forgés",
+     "Revêtement d'aluminiure contre l'oxydation",
+     "Montage du rotor BP et équilibrage",
+     "Mesure des jeux en bout d'aube"
+    ],
+    "moyens": "Four de coulée sous vide, rectifieuse, tour vertical CN, four d'aluminisation, équilibreuse.",
+    "tolerances": "Pied d'aube ± 0,015 mm · jeux en bout d'aube réglés au montage.",
+    "controles": "Radiographie, ressuage, MMT, équilibrage."
+   }
   },
   {
    "id": "F07",
@@ -185,7 +270,21 @@
    },
    "industrie": "Arbres forgés puis rectifiés, guidés par roulements à billes et à rouleaux lubrifiés par un circuit d'huile sous pression. Contrôles : magnétoscopie, analyse de l'huile (particules d'usure), équilibrage. Deux vitesses : N1 (BP) et N2 (HP).",
    "video": "https://www.youtube.com/results?search_query=twin+spool+turbofan+N1+N2+explained",
-   "videoTitre": "Recherche YouTube : twin spool turbofan N1 N2 explained"
+   "videoTitre": "Recherche YouTube : twin spool turbofan N1 N2 explained",
+   "fabrication": {
+    "matiere": "Acier maraging ou AISI 4340 ; Inconel 718 pour la partie chaude de l'arbre BP.",
+    "etapes": [
+     "Forgeage de l'arbre ou du tube",
+     "Traitement thermique (trempe et revenu, ou vieillissement)",
+     "Tournage et taillage des cannelures",
+     "Rectification des portées de roulement",
+     "Nitruration ou grenaillage des zones sollicitées",
+     "Équilibrage à haute vitesse"
+    ],
+    "moyens": "Tour CN, rectifieuse cylindrique, machine à tailler, équilibreuse haute vitesse.",
+    "tolerances": "Portées de roulement IT5 · circularité < 5 µm · Ra 0,2 µm.",
+    "controles": "Magnétoscopie, ultrasons, dureté, mesure du faux-rond."
+   }
   },
   {
    "id": "F08",
@@ -210,7 +309,21 @@
    },
    "industrie": "Rampes d'injection de carburant en plusieurs zones, accroche-flammes en V, chemise perforée anti-résonance (screech). Tôlerie soudée en superalliage. Allumage commandé par le régulateur. Poussée : ≈ 79 kN sec → ≈ 129 kN avec post-combustion.",
    "video": "https://www.youtube.com/results?search_query=afterburner+how+it+works+animation",
-   "videoTitre": "Recherche YouTube : afterburner how it works animation"
+   "videoTitre": "Recherche YouTube : afterburner how it works animation",
+   "fabrication": {
+    "matiere": "Tôles Inconel 625 ou Hastelloy X, Haynes 188.",
+    "etapes": [
+     "Découpe, emboutissage et roulage des tôles",
+     "Perçage des trous de refroidissement et anti-résonance",
+     "Soudage des viroles et des accroche-flammes",
+     "Fabrication et brasage des rampes d'injection",
+     "Traitement thermique de détente",
+     "Assemblage et contrôle de concentricité"
+    ],
+    "moyens": "Presse, laser, soudage TIG robotisé, four sous vide.",
+    "tolerances": "Concentricité 0,5 mm · trous ± 0,1 mm.",
+    "controles": "Ressuage, radiographie, essais d'étanchéité et de débit des rampes."
+   }
   },
   {
    "id": "F09",
@@ -235,7 +348,21 @@
    },
    "industrie": "Volets et contre-volets en superalliage, actionnés par des vérins sur un anneau de commande ; la section de sortie suit la consigne du régulateur. Pièces d'usure remplacées en atelier (joints, volets). Contrôle visuel des brûlures et du jeu des articulations.",
    "video": "https://www.youtube.com/results?search_query=convergent+divergent+nozzle+fighter+jet+engine+variable+nozzle",
-   "videoTitre": "Recherche YouTube : convergent divergent nozzle fighter jet engine variable nozzle"
+   "videoTitre": "Recherche YouTube : convergent divergent nozzle fighter jet engine variable nozzle",
+   "fabrication": {
+    "matiere": "Volets en superalliage (certains en composite céramique CMC), actionneurs en acier inoxydable.",
+    "etapes": [
+     "Formage à chaud des volets (ou drapage des CMC)",
+     "Usinage des charnières",
+     "Assemblage volets et contre-volets",
+     "Montage de l'anneau de commande et des vérins",
+     "Réglage des sections mini et maxi",
+     "Essai de débattement"
+    ],
+    "moyens": "Presse de formage à chaud, centre d'usinage, banc hydraulique.",
+    "tolerances": "Section de sortie ± 1 % · jeu des charnières contrôlé.",
+    "controles": "Contrôle visuel (brûlures), mesure de section, essai hydraulique des vérins."
+   }
   },
   {
    "id": "F10",
@@ -260,7 +387,21 @@
    },
    "industrie": "Carters en titane usinés, brides boulonnées. Conception modulaire : soufflante, corps HP, turbine BP, post-combustion et tuyère se déposent séparément en atelier. Le canal de dérivation emporte ≈ 0,36 kg d'air froid pour 1 kg passant dans le cœur.",
    "video": "https://www.youtube.com/results?search_query=turbofan+bypass+duct+engine+casing+explained",
-   "videoTitre": "Recherche YouTube : turbofan bypass duct engine casing explained"
+   "videoTitre": "Recherche YouTube : turbofan bypass duct engine casing explained",
+   "fabrication": {
+    "matiere": "Titane Ti-6Al-4V (carter froid, canal de dérivation), Inconel (carters chauds).",
+    "etapes": [
+     "Laminage circulaire des anneaux",
+     "Usinage des viroles et des brides",
+     "Soudage par faisceau d'électrons",
+     "Perçage des brides de boulonnage",
+     "Traitement anticorrosion",
+     "Contrôle dimensionnel et assemblage des modules"
+    ],
+    "moyens": "Laminoir circulaire, tour vertical CN, soudage par faisceau d'électrons, MMT.",
+    "tolerances": "Planéité des brides 0,05 mm · alésages IT7.",
+    "controles": "Radiographie des soudures, ultrasons, MMT."
+   }
   },
   {
    "id": "F11",
@@ -285,7 +426,21 @@
    },
    "industrie": "Carter en alliage léger moulé, engrenages en acier cémenté et rectifié. Entraîné par l'arbre HP via un arbre radial. Porte les pompes carburant et huile, le générateur et le régulateur numérique (DEEC). Contrôles : vibrations, analyse d'huile.",
    "video": "https://www.youtube.com/results?search_query=jet+engine+accessory+gearbox+how+it+works",
-   "videoTitre": "Recherche YouTube : jet engine accessory gearbox how it works"
+   "videoTitre": "Recherche YouTube : jet engine accessory gearbox how it works",
+   "fabrication": {
+    "matiere": "Carter en alliage d'aluminium ou de magnésium coulé ; engrenages en acier 9310 cémenté.",
+    "etapes": [
+     "Fonderie au sable du carter",
+     "Usinage des alésages et des plans de joint",
+     "Taillage des engrenages",
+     "Cémentation puis trempe",
+     "Rectification des dentures",
+     "Assemblage et rodage au banc"
+    ],
+    "moyens": "Fonderie, centre d'usinage horizontal, tailleuse, four de cémentation, rectifieuse de dentures, banc de rodage.",
+    "tolerances": "Dentures classe ISO 4 à 5 · entraxes ± 0,01 mm.",
+    "controles": "Ressuage du carter, dureté de la couche cémentée, analyse vibratoire au banc."
+   }
   }
  ],
  "moteurIndustriel": {

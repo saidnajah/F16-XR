@@ -87,6 +87,14 @@
     return m;
   }
   function visible(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+  const ETAPES = [
+    { t: 'Admission', g: ['F01', 'F02'], x: ['x0', 'xFan'], txt: "L'air entre et la soufflante l'aspire. Une partie va dans le cœur (flux chaud), le reste passe par le canal de dérivation (flux froid, en bleu)." },
+    { t: 'Compression', g: ['F03'], x: ['xFan', 'xC'], txt: "Le compresseur HP (10 étages) comprime l'air du cœur environ 32 fois : le flux se resserre et se réchauffe." },
+    { t: 'Combustion', g: ['F04'], x: ['xC', 'xB'], txt: "Le carburant brûle avec l'air comprimé dans la chambre annulaire : les gaz dépassent 1 300 °C." },
+    { t: 'Détente dans les turbines', g: ['F05', 'F06', 'F07'], x: ['xB', 'xT'], txt: "Les gaz chauds font tourner la turbine HP (qui entraîne le compresseur) puis la turbine BP (qui entraîne la soufflante) par deux arbres." },
+    { t: 'Éjection dans la tuyère', g: ['F09'], x: ['xNz', 'xN'], txt: "Flux chaud et flux froid se mélangent et sont accélérés dans la tuyère : la réaction pousse l'avion (environ 79 kN)." },
+    { t: 'Post-combustion', g: ['F08', 'F09'], x: ['xT', 'xN'], pc: true, txt: "Du carburant est réinjecté après la turbine : seconde combustion, la tuyère s'ouvre, la poussée monte à environ 129 kN." }
+  ];
   const ease = l => (l < 0.5 ? 4 * l * l * l : 1 - Math.pow(-2 * l + 2, 3) / 2);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
@@ -248,7 +256,7 @@
       this.rangee = new THREE.Group(); this.rangee.position.set(0, 0.95, -1.0); this.rangee.rotation.x = -0.42; sc.add(this.rangee);
       const defs = [['ouvrir', 'Ouvrir le moteur'], ['liste', 'Liste des pièces']];
       if (this.data.entrefer) defs.push(['entrefer', 'Entrefer']);
-      if (this.rotors.length) defs.push(['regime', 'Démarrer le moteur']);
+      if (this.rotors.length) defs.push(['regime', 'Démarrer le moteur'], ['simulation', 'Simulation']);
       defs.push(['centre', 'Recentrer'], ['quitter', 'Quitter le casque']);
       this.bPrincipaux = {};
       defs.forEach((d, i) => {
@@ -309,6 +317,25 @@
       this.bGrand = ajout(bouton('Agrandir le dessin', 0.29, 0.07, 'grand'), this.rangeeD); this.bGrand.position.set(-0.17, 0, 0);
       this.bAnim = ajout(bouton('Animation', 0.29, 0.07, 'anim'), this.rangeeD); this.bAnim.position.set(0.17, 0, 0);
       this.bVideo = ajout(bouton('▶ Vidéo de fonctionnement', 0.29, 0.07, 'video', { couleur: 'rgba(140,22,22,0.92)', couleurSurvol: '#d0392f' }), this.rangeeD);
+      this.bFab = ajout(bouton('Fabrication (détails industriels)', 0.29, 0.07, 'fab', { couleur: 'rgba(20,80,50,0.92)', couleurSurvol: '#2e9b5f' }), this.rangeeD);
+      this.fabCanvas = document.createElement('canvas'); this.fabCanvas.width = 1200; this.fabCanvas.height = 800;
+      this.fabTex = new THREE.CanvasTexture(this.fabCanvas); this.fabTex.colorSpace = THREE.SRGBColorSpace; this.fabTex.anisotropy = 8;
+
+      // ---- simulation du fonctionnement ----
+      this.rangeeS = new THREE.Group(); this.rangeeS.position.set(0, 0.95, -1.0); this.rangeeS.rotation.x = -0.42; this.rangeeS.visible = false; sc.add(this.rangeeS);
+      this.bSim = {};
+      [['sim-prec', '◀ Étape'], ['sim-pause', 'Pause'], ['sim-suiv', 'Étape ▶'], ['sim-fin', 'Quitter la simulation']].forEach((d, i) => {
+        const b = ajout(bouton(d[1], 0.26, 0.085, d[0], { fs: 58, couleur: d[0] === 'sim-fin' ? 'rgba(90,30,30,0.92)' : undefined }), this.rangeeS);
+        b.position.set((i - 1.5) * 0.285, 0, 0); this.bSim[d[0]] = b;
+      });
+      this.jauges = panneau(0.46, 0.5, 900, (g, W, H, v) => this.dessinerJauges(g, W, H, v));
+      this.jauges.position.set(1.0, 1.55, -1.4); this.jauges.rotation.y = -0.6; this.jauges.visible = false; sc.add(this.jauges);
+      this.marqueSim = panneau(0.5, 0.12, 1000, (g, W, H, txt) => {
+        rr(g, 3, 3, W - 6, H * 0.62, 26); g.fillStyle = 'rgba(12,22,40,0.94)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#f2b632'; g.stroke();
+        g.fillStyle = '#fff'; g.font = '600 56px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, H * 0.33);
+        g.fillStyle = '#f2b632'; g.beginPath(); g.moveTo(W / 2 - 26, H * 0.66); g.lineTo(W / 2 + 26, H * 0.66); g.lineTo(W / 2, H - 4); g.closePath(); g.fill();
+      });
+      this.marqueSim.visible = false; this.marqueSim.material.depthTest = false; this.marqueSim.renderOrder = 12; sc.add(this.marqueSim);
     },
 
     construireBadges() {
@@ -558,6 +585,7 @@
     },
     action(a) {
       if (!a) return;
+      if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
       if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
       else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
@@ -569,6 +597,12 @@
       else if (a === 'grand') this.basculerGrand();
       else if (a === 'anim') this.basculerAnim();
       else if (a === 'video') this.ouvrirVideo();
+      else if (a === 'fab') this.basculerFab();
+      else if (a === 'simulation') this.lancerSim();
+      else if (a === 'sim-prec' && this.sim) this.etapeSim(this.sim.k - 1);
+      else if (a === 'sim-suiv' && this.sim) this.etapeSim(this.sim.k + 1);
+      else if (a === 'sim-pause' && this.sim) this.sim.pause = !this.sim.pause;
+      else if (a === 'sim-fin') this.finSim();
       else if (a === 'rg' || a === 'rd' || a === 'rh' || a === 'rb') this.rotPas(a);
       else if (a === 'zp') this.zoomPas(1.2);
       else if (a === 'zm') this.zoomPas(1 / 1.2);
@@ -613,13 +647,13 @@
       this.pivot.quaternion.identity();
       this.etat = 'inspect';
       this.fiche.userData.redraw(p);
-      this.grand = false; this.anim = null; this.placerDessin(false);
+      this.grand = false; this.anim = null; this.fab = false; this.placerDessin(false);
       this.montrerDessin(p);
       this.majUI();
     },
     fermerInspection(immediat) {
       if (!this.insp) return;
-      this.anim = null; this.grand = false; this.placerDessin(false);
+      this.anim = null; this.fab = false; this.grand = false; this.placerDessin(false);
       if (immediat) { this.insp.k = 0; this.finInspection(); return; }
       this.insp.sens = -1;
     },
@@ -640,14 +674,189 @@
       mat.map = this.videTex; mat.needsUpdate = true;
       new THREE.TextureLoader().load(p.drawing, t => {
         t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.textures[p.id] = t;
-        if (this.insp && this.insp.id === p.id && !this.anim) { mat.map = t; mat.needsUpdate = true; }
+        if (this.insp && this.insp.id === p.id && !this.anim && !this.fab) { mat.map = t; mat.needsUpdate = true; }
       });
     },
     basculerAnim() {
       if (!this.insp) return;
       const nom = window.INDUCTA_ANIM.pourPiece[this.insp.id]; if (!nom) return;
+      this.fab = false;
       if (this.anim) { this.anim = null; this.montrerDessin(this.pieces[this.insp.id]); }
       else { this.anim = nom; this.tAnim = 0; this.cadreDessin.material.map = this.animTex; this.cadreDessin.material.needsUpdate = true; }
+    },
+    /* ---------------- fiche de fabrication (gamme) ---------------- */
+    basculerFab() {
+      if (!this.insp) return;
+      const p = this.pieces[this.insp.id]; if (!p.fabrication) return;
+      const mat = this.cadreDessin.material;
+      if (this.fab) { this.fab = false; this.montrerDessin(p); if (this.grand) this.basculerGrand(); return; }
+      this.anim = null; this.fab = true;
+      this.dessinerFab(this.fabCanvas.getContext('2d'), 1200, 800, p); this.fabTex.needsUpdate = true;
+      mat.map = this.fabTex; mat.needsUpdate = true;
+      if (!this.grand) this.basculerGrand();
+    },
+    dessinerFab(g, W, H, p) {
+      const F = p.fabrication;
+      g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#14503a'; g.fillRect(0, 0, W, 86);
+      g.fillStyle = '#fff'; g.font = 'bold 36px Arial'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillText('Gamme de fabrication · ' + p.num + ' ' + p.name, 28, 44);
+      g.textBaseline = 'alphabetic';
+      let y = 136;
+      g.fillStyle = '#14503a'; g.font = 'bold 28px Arial'; g.fillText('Étapes', 28, y); y += 40;
+      F.etapes.forEach((e, i) => {
+        g.fillStyle = '#14503a'; g.beginPath(); g.arc(46, y - 9, 17, 0, 2 * Math.PI); g.fill();
+        g.fillStyle = '#fff'; g.font = 'bold 20px Arial'; g.textAlign = 'center'; g.fillText(String(i + 1), 46, y - 2);
+        g.textAlign = 'left'; g.fillStyle = ENCRE; g.font = '24px Arial';
+        const L = wrap(g, e, 520); L.forEach(l => { g.fillText(l, 76, y); y += 30; }); y += 14;
+      });
+      let y2 = 136;
+      const bloc = (titre, txt) => {
+        g.fillStyle = '#14503a'; g.font = 'bold 26px Arial'; g.fillText(titre, 640, y2); y2 += 34;
+        g.fillStyle = ENCRE; g.font = '23px Arial';
+        wrap(g, txt, 530).forEach(l => { g.fillText(l, 640, y2); y2 += 29; }); y2 += 20;
+      };
+      g.strokeStyle = '#c9c2b2'; g.lineWidth = 2; g.beginPath(); g.moveTo(615, 110); g.lineTo(615, H - 70); g.stroke();
+      bloc('Matière', F.matiere);
+      bloc('Moyens de production', F.moyens);
+      bloc('Tolérances / état de surface', F.tolerances);
+      bloc('Contrôles qualité', F.controles);
+      g.fillStyle = '#b03a2e'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
+      g.fillText('Gamme indicative à but pédagogique — PROVISOIRE, à valider', W / 2, H - 28);
+    },
+
+    /* ---------------- simulation du fonctionnement ---------------- */
+    lancerSim() {
+      if (!this.rotors.length) return;
+      this.initSon();
+      if (this.etat === 'inspect') this.fermerInspection(true);
+      this.listeOuverte = false; this.cible = 0; this.setSurvol(null);
+      this.attenteSim = true;
+      if (this.t === 0) this.demarrerSim();
+    },
+    demarrerSim() {
+      this.attenteSim = false;
+      const sc = this.el.object3D; sc.updateMatrixWorld(true);
+      const bx = id => (this.groupes[id] ? new THREE.Box3().setFromObject(this.groupes[id].obj) : null);
+      const tout = new THREE.Box3().setFromObject(this.racine), c = tout.getCenter(new V3());
+      if (bx('F02')) { const cf = bx('F02').getCenter(new V3()); c.y = cf.y; c.z = cf.z; }     // axe du moteur = centre de la soufflante
+      const x0 = bx('F01') ? bx('F01').min.x : tout.min.x, xN = bx('F09') ? bx('F09').max.x : tout.max.x, L = xN - x0;
+      const fin = (id, f) => (bx(id) ? bx(id).max.x : x0 + f * L);
+      const S = this.sim = { k: 0, tEtape: 0, pause: false, c, x0, xN, L,
+        xFan: fin('F02', 0.2), xC: fin('F03', 0.42), xB: fin('F04', 0.52), xT: Math.max(fin('F05', 0.58), fin('F06', 0.64)),
+        xNz: bx('F09') ? bx('F09').min.x : x0 + 0.8 * L, xEnd: xN + 0.5 * L,
+        R: bx('F02') ? (bx('F02').max.y - bx('F02').min.y) / 2 : 0.12, surl: [] };
+      S.ya = tout.max.y;
+      // coupe : on retire la moitié du moteur tournée vers l'utilisateur
+      this.el.renderer.localClippingEnabled = true;
+      S.plan = new THREE.Plane(new V3(0, 0, -1), c.z);
+      S.mats = new Map();
+      this.racine.traverse(m => {
+        if (!m.isMesh) return;
+        (Array.isArray(m.material) ? m.material : [m.material]).forEach(mt => {
+          if (S.mats.has(mt)) return; S.mats.set(mt, { cp: mt.clippingPlanes, side: mt.side });
+          mt.clippingPlanes = [S.plan]; mt.side = THREE.DoubleSide; mt.needsUpdate = true;
+        });
+      });
+      // particules du flux d'air
+      const N = 1500, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+      S.p = []; for (let i = 0; i < N; i++) S.p.push(this.nouvelleParticule(S, true));
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      S.pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.022 * (L / 1.55), map: new THREE.CanvasTexture(cv), vertexColors: true,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      S.pts.frustumCulled = false; sc.add(S.pts);
+      this.etat = 'simulation'; this.regime = 1;
+      this.marqueSim.visible = true;
+      this.etapeSim(0);
+    },
+    nouvelleParticule(S, partout) {
+      return { x: partout ? S.x0 + Math.random() * (S.xEnd - S.x0) : S.x0 - Math.random() * 0.02, u: Math.sqrt(Math.random()),
+        th: Math.PI + Math.random() * Math.PI, froid: Math.random() < 0.3, v: 0.85 + Math.random() * 0.3 };
+    },
+    majSim(dt) {
+      const S = this.sim;
+      if (!S.pause) { S.tEtape += dt; if (S.tEtape > 9) this.etapeSim(S.k + 1); }
+      this.regime = ETAPES[S.k].pc ? 2 : 1;
+      const n = this.nRot, ab = this.ab, R = S.R, K = S.L / 1.55;
+      const X = [S.x0, S.xFan, S.xC, S.xB, S.xT, S.xNz, S.xN, S.xEnd];
+      const lin = (vals, x) => {
+        if (x <= X[0]) return vals[0];
+        for (let i = 1; i < X.length; i++) if (x <= X[i]) { const f = (x - X[i - 1]) / Math.max(1e-6, X[i] - X[i - 1]); return vals[i - 1] + (vals[i] - vals[i - 1]) * f; }
+        return vals[vals.length - 1];
+      };
+      const RC = [0.72, 0.62, 0.3, 0.36, 0.5, 0.55, 0.45, 0.95], VC = [0.55, 0.5, 0.3, 0.5, 0.8, 0.95, 1.5, 1.9];
+      const CR = [0.35, 0.4, 0.9, 1.0, 1.0, 0.95, 0.9, 0.0], CG = [0.6, 0.65, 0.55, 0.55, 0.32, 0.32, 0.3, 0.0], CB = [1.0, 1.0, 0.7, 0.12, 0.08, 0.12, 0.12, 0.0];
+      const pos = S.pts.geometry.attributes.position.array, col = S.pts.geometry.attributes.color.array;
+      const lum = Math.min(1, n * 1.6) * 0.75, cy = S.c.y, cz = S.c.z;
+      for (let i = 0; i < S.p.length; i++) {
+        let q = S.p[i];
+        const apres = q.x > S.xT, m = apres ? Math.min(1, (q.x - S.xT) / Math.max(1e-6, S.xNz - S.xT)) : 0;
+        const v = (q.froid && !apres ? 0.5 : lin(VC, q.x)) * (apres ? 1 + 0.6 * ab : 1);
+        q.x += v * K * q.v * n * dt;
+        if (q.x > S.xEnd) q = S.p[i] = this.nouvelleParticule(S, false);
+        const rc = lin(RC, q.x) * R;
+        let rho;
+        if (!q.froid) rho = q.u * rc;
+        else {
+          const rf = (q.x < S.xFan ? 0.62 + 0.2 * q.u : 0.68 + 0.16 * q.u) * R;
+          rho = apres ? rf + (q.u * rc - rf) * m : rf;
+        }
+        if (q.x > S.xN) rho *= 1 + (q.x - S.xN) / S.L * 0.6;
+        pos[3 * i] = q.x; pos[3 * i + 1] = cy + rho * Math.cos(q.th); pos[3 * i + 2] = cz + rho * Math.sin(q.th);
+        let r = lin(CR, q.x), gg = lin(CG, q.x), b = lin(CB, q.x);
+        if (q.x > S.xC && q.x < S.xB) { const f = Math.sin(Math.PI * (q.x - S.xC) / (S.xB - S.xC)); r = 1; gg += 0.3 * f; b += 0.15 * f; }
+        if (apres && ab > 0.05) { r += (1 - r) * ab; gg += (0.8 - gg) * ab; b += (0.35 - b) * ab * 0.5; }
+        if (q.froid && !apres) { r = 0.4; gg = 0.75; b = 1.0; }
+        else if (q.froid) { r = 0.4 + (r - 0.4) * m; gg = 0.75 + (gg - 0.75) * m; b = 1 + (b - 1) * m; }
+        if (q.x > S.xN) { const f = Math.max(0, 1 - (q.x - S.xN) / (S.xEnd - S.xN)); r *= f; gg *= f; b *= f; }
+        col[3 * i] = r * lum; col[3 * i + 1] = gg * lum; col[3 * i + 2] = b * lum;
+      }
+      S.pts.geometry.attributes.position.needsUpdate = true; S.pts.geometry.attributes.color.needsUpdate = true;
+      const cam = this.el.camera; if (cam) { const pc = new V3(); cam.getWorldPosition(pc); this.marqueSim.lookAt(pc); }
+      if (this.frame % 6 === 0) this.jauges.userData.redraw({ n, ab });
+    },
+    etapeSim(k) {
+      const S = this.sim; if (!S) return;
+      S.surl.forEach(id => this.groupes[id] && this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0x000000)));
+      S.k = (k + ETAPES.length) % ETAPES.length; S.tEtape = 0;
+      const E = ETAPES[S.k];
+      S.surl = E.g.slice();
+      S.surl.forEach(id => this.groupes[id] && this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0x1f3f6f)));
+      const xa = S[E.x[0]], xb = S[E.x[1]];
+      this.marqueSim.userData.redraw((S.k + 1) + ' · ' + E.t);
+      this.marqueSim.position.set((xa + xb) / 2, S.ya + 0.1, S.c.z);
+      this.majUI();
+    },
+    finSim() {
+      const S = this.sim; this.attenteSim = false; if (!S) return;
+      S.surl.forEach(id => this.groupes[id] && this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0x000000)));
+      S.mats.forEach((v, mt) => { mt.clippingPlanes = v.cp || null; mt.side = v.side; mt.needsUpdate = true; });
+      this.el.object3D.remove(S.pts); S.pts.geometry.dispose(); S.pts.material.dispose();
+      this.marqueSim.visible = false; this.sim = null; this.regime = 0; this.etat = 'monte';
+      this.majUI();
+    },
+    dessinerJauges(g, W, H, v) {
+      const n = v.n, ab = v.ab;
+      rr(g, 4, 4, W - 8, H - 8, 30); g.fillStyle = 'rgba(12,22,40,0.92)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#4da3ff'; g.stroke();
+      g.fillStyle = '#4da3ff'; g.font = 'bold 46px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Paramètres moteur', W / 2, 62);
+      const lignes = [
+        ['N1 soufflante', Math.round(n * 100) + ' %', n],
+        ['N2 corps HP', Math.round(Math.min(1, n * 1.04) * 100) + ' %', Math.min(1, n * 1.04)],
+        ['Pression compresseur', (1 + 31 * n).toFixed(1) + ' bar', n],
+        ['Temp. chambre', Math.round(15 + 1335 * Math.pow(n, 1.2)) + ' °C', Math.pow(n, 1.2)],
+        ['Poussée', Math.round(79 * n * n + 50 * ab) + ' kN', (79 * n * n + 50 * ab) / 129],
+        ['Post-combustion', ab > 0.5 ? 'ALLUMÉE' : 'éteinte', ab]];
+      lignes.forEach((l, i) => {
+        const y = 140 + i * 125;
+        g.textAlign = 'left'; g.fillStyle = '#cfe2ff'; g.font = '38px Arial'; g.fillText(l[0], 40, y);
+        g.textAlign = 'right'; g.fillStyle = i === 5 && ab > 0.5 ? '#ffb347' : '#fff'; g.font = 'bold 42px Arial'; g.fillText(l[1], W - 40, y);
+        g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(40, y + 30, W - 80, 16);
+        g.fillStyle = i >= 3 ? '#ff8c32' : '#4da3ff'; g.fillRect(40, y + 30, (W - 80) * clamp(l[2], 0, 1), 16);
+      });
     },
     ouvrirVideo() {
       if (!this.insp) return;
@@ -678,7 +887,11 @@
       this.bPrincipaux.liste.userData.set('texte', this.listeOuverte ? 'Fermer la liste' : 'Liste des pièces');
       this.bPrincipaux.quitter.visible = st;
       if (this.bPrincipaux.regime) this.bPrincipaux.regime.userData.set('texte', ['Démarrer le moteur', 'Post-combustion', 'Arrêter le moteur'][this.regime]);
-      this.rangee.visible = this.etat !== 'inspect';
+      this.rangee.visible = this.etat !== 'inspect' && this.etat !== 'simulation';
+      const visP = Object.values(this.bPrincipaux).filter(b => b.visible);
+      visP.forEach((b, i) => b.position.set((i - (visP.length - 1) / 2) * 0.285, 0, 0));
+      this.rangeeS.visible = this.jauges.visible = this.etat === 'simulation';
+      if (this.sim) this.bSim['sim-pause'].userData.set('texte', this.sim.pause ? 'Lecture' : 'Pause');
       this.liste.visible = this.listeOuverte && this.etat !== 'inspect';
       this.ui.visible = this.etat === 'inspect';
       this.badges && (this.badges.visible = this.etat === 'eclate' && this.t === 1 && !this.listeOuverte);
@@ -688,8 +901,10 @@
         this.bAnim.visible = !!a;
         const pv = this.pieces[this.insp.id];
         this.bVideo.visible = !!pv.video;
-        const rang = [this.bGrand, this.bAnim, this.bVideo].filter(b => b.visible);
-        rang.forEach((b, i) => b.position.set((i - (rang.length - 1) / 2) * 0.31, 0, 0));
+        this.bFab.visible = !!pv.fabrication;
+        this.bFab.userData.set('texte', this.fab ? "Voir l'image de la pièce" : 'Fabrication (détails industriels)');
+        const rang = [this.bGrand, this.bFab, this.bVideo, this.bAnim].filter(b => b.visible);     // 2 boutons par ligne
+        rang.forEach((b, i) => b.position.set(rang.length > 1 ? (i % 2 - 0.5) * 0.31 : 0, -Math.floor(i / 2) * 0.085, 0));
         this.bAnim.userData.set('texte', this.anim ? 'Voir le dessin 2D' : 'Animation : ' + (a ? window.INDUCTA_ANIM.titres[a] : ''));
         this.bGrand.userData.set('texte', this.grand ? 'Réduire le dessin' : 'Agrandir le dessin');
         this.bGrand.userData.set('desact', false);
@@ -702,7 +917,11 @@
         const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;
         txt = this.grand ? 'Dessin agrandi. « Réduire le dessin » pour revenir.' :
           '◀ ▲ ▼ ▶ tourner · − + zoom · « Retour » remet la pièce à sa place.';
-      } else if (this.listeOuverte) txt = 'Choisis une pièce dans la liste : ' + choix + '.';
+      } else if (this.etat === 'simulation' && this.sim) {
+        const E = ETAPES[this.sim.k]; titre = 'Simulation · étape ' + (this.sim.k + 1) + '/' + ETAPES.length + ' : ' + E.t;
+        txt = E.txt + (this.sim.pause ? ' (en pause)' : '');
+      }
+      else if (this.listeOuverte) txt = 'Choisis une pièce dans la liste : ' + choix + '.';
       else if (this.t !== this.cible) txt = ouvert ? 'Ouverture du moteur…' : 'Fermeture du moteur…';
       else if (!ouvert) txt = 'Moteur monté. « Ouvrir le moteur » pour voir toutes ses pièces (' + choix + ').';
       else txt = 'Choisis une pièce ou un numéro : ' + choix + '. Petites pièces : « Liste des pièces ».';
@@ -742,6 +961,9 @@
         if (this.badges.visible) this.badges.children.forEach(b => b.lookAt(pc));
         if (this.etiquette.visible) this.etiquette.lookAt(pc);
       }
+      // simulation : attendre que le moteur soit refermé, puis animer le flux d'air
+      if (this.attenteSim && this.t === 0 && this.cible === 0) this.demarrerSim();
+      if (this.sim) this.majSim(dt);
       // moteur F-16 en marche : rotors, flamme, son
       if (this.rotors.length) this.majRegime(dt);
       // manette / clavier
