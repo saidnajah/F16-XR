@@ -3,7 +3,7 @@
  "date": "2026-12-08",
  "statut": "Contenu provisoire — à valider par Pr. Said Najah",
  "moteur": "f16",
- "titre": "Comprendre le moteur du F-16",
+ "titre": "Moteur turbofan à post-combustion — F-16",
  "modele": "modeles/moteur_f16.glb",
  "modeleSource": "f16_engine.blend (turbofan type F100-PW-229, modèle pédagogique) — dépôt saidnajah/f16-engine-xr",
  "decalageEclate": [
@@ -32,7 +32,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "Aubes directrices à calage variable, orientées par des vérins et un anneau de synchronisation sur ordre du régulateur numérique (DEEC). Fabrication : usinage de titane. Maintenance : inspection visuelle avant vol (corps étrangers, FOD), contrôle au boroscope.",
+   "video": "https://www.youtube.com/results?search_query=turbofan+inlet+guide+vanes+variable+how+it+works",
+   "videoTitre": "Recherche YouTube : turbofan inlet guide vanes variable how it works"
   },
   {
    "id": "F02",
@@ -54,7 +57,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "3 étages. Disques forgés en titane (forgeage isotherme), aubes usinées en 5 axes puis grenaillées. Chaque rotor est équilibré dynamiquement. Contrôles : ressuage et ultrasons ; les impacts d'objets (FOD) sont la première cause de dépose.",
+   "video": "https://www.youtube.com/results?search_query=turbofan+fan+stage+how+it+works+animation",
+   "videoTitre": "Recherche YouTube : turbofan fan stage how it works animation"
   },
   {
    "id": "F03",
@@ -76,7 +82,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "10 étages, rapport de pression global ≈ 32:1. Premiers stators à calage variable. Étages avant en titane, arrière en superalliage base nickel forgé. Revêtements anti-usure en bout d'aube. Maintenance : lavage du compresseur, inspection au boroscope.",
+   "video": "https://www.youtube.com/results?search_query=axial+compressor+jet+engine+how+it+works+animation",
+   "videoTitre": "Recherche YouTube : axial compressor jet engine how it works animation"
   },
   {
    "id": "F04",
@@ -98,7 +107,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "Chemises en tôles de superalliage roulées et soudées, milliers de trous de refroidissement percés au laser (film d'air). Barrière thermique en zircone yttriée projetée plasma. Contrôles : boroscope (fissures, brûlures), réglage des injecteurs.",
+   "video": "https://www.youtube.com/results?search_query=annular+combustion+chamber+jet+engine+animation",
+   "videoTitre": "Recherche YouTube : annular combustion chamber jet engine animation"
   },
   {
    "id": "F05",
@@ -120,7 +132,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "Aubes monocristallines coulées à la cire perdue (fonderie de précision), canaux de refroidissement internes, trous percés au laser ou par électroérosion. Revêtements MCrAlY + barrière thermique. Disques en superalliage issu de la métallurgie des poudres. Durée de vie limitée par le fluage.",
+   "video": "https://www.youtube.com/results?search_query=high+pressure+turbine+blade+cooling+jet+engine+animation",
+   "videoTitre": "Recherche YouTube : high pressure turbine blade cooling jet engine animation"
   },
   {
    "id": "F06",
@@ -142,7 +157,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "Aubes et distributeurs coulés en superalliage base nickel, disques forgés. Entraîne la soufflante par l'arbre BP. Contrôles : boroscope, mesure des jeux en bout d'aube, équilibrage du rotor BP.",
+   "video": "https://www.youtube.com/results?search_query=low+pressure+turbine+turbofan+how+it+works",
+   "videoTitre": "Recherche YouTube : low pressure turbine turbofan how it works"
   },
   {
    "id": "F07",
@@ -164,7 +182,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "Arbres forgés puis rectifiés, guidés par roulements à billes et à rouleaux lubrifiés par un circuit d'huile sous pression. Contrôles : magnétoscopie, analyse de l'huile (particules d'usure), équilibrage. Deux vitesses : N1 (BP) et N2 (HP).",
+   "video": "https://www.youtube.com/results?search_query=twin+spool+turbofan+N1+N2+explained",
+   "videoTitre": "Recherche YouTube : twin spool turbofan N1 N2 explained"
   },
   {
    "id": "F08",
@@ -186,7 +207,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "Rampes d'injection de carburant en plusieurs zones, accroche-flammes en V, chemise perforée anti-résonance (screech). Tôlerie soudée en superalliage. Allumage commandé par le régulateur. Poussée : ≈ 79 kN sec → ≈ 129 kN avec post-combustion.",
+   "video": "https://www.youtube.com/results?search_query=afterburner+how+it+works+animation",
+   "videoTitre": "Recherche YouTube : afterburner how it works animation"
   },
   {
    "id": "F09",
@@ -208,7 +232,10 @@
      0,
      0
     ]
-   }
+   },
+   "industrie": "Volets et contre-volets en superalliage, actionnés par des vérins sur un anneau de commande ; la section de sortie suit la consigne du régulateur. Pièces d'usure remplacées en atelier (joints, volets). Contrôle visuel des brûlures et du jeu des articulations.",
+   "video": "https://www.youtube.com/results?search_query=convergent+divergent+nozzle+fighter+jet+engine+variable+nozzle",
+   "videoTitre": "Recherche YouTube : convergent divergent nozzle fighter jet engine variable nozzle"
   },
   {
    "id": "F10",
@@ -230,7 +257,10 @@
      1.15,
      0
     ]
-   }
+   },
+   "industrie": "Carters en titane usinés, brides boulonnées. Conception modulaire : soufflante, corps HP, turbine BP, post-combustion et tuyère se déposent séparément en atelier. Le canal de dérivation emporte ≈ 0,36 kg d'air froid pour 1 kg passant dans le cœur.",
+   "video": "https://www.youtube.com/results?search_query=turbofan+bypass+duct+engine+casing+explained",
+   "videoTitre": "Recherche YouTube : turbofan bypass duct engine casing explained"
   },
   {
    "id": "F11",
@@ -252,7 +282,22 @@
      -0.25,
      0
     ]
-   }
+   },
+   "industrie": "Carter en alliage léger moulé, engrenages en acier cémenté et rectifié. Entraîné par l'arbre HP via un arbre radial. Porte les pompes carburant et huile, le générateur et le régulateur numérique (DEEC). Contrôles : vibrations, analyse d'huile.",
+   "video": "https://www.youtube.com/results?search_query=jet+engine+accessory+gearbox+how+it+works",
+   "videoTitre": "Recherche YouTube : jet engine accessory gearbox how it works"
   }
- ]
+ ],
+ "moteurIndustriel": {
+  "constructeur": "Pratt & Whitney (États-Unis)",
+  "type": "F100-PW-229, turbofan double corps à post-combustion",
+  "pousseeSec_kN": 79,
+  "pousseePC_kN": 129,
+  "masse_kg": 1740,
+  "longueur_m": 4.85,
+  "diametre_m": 1.18,
+  "rapportPression": 32,
+  "tauxDilution": 0.36,
+  "avions": "F-16C/D Block 52, F-15E"
+ }
 }

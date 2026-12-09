@@ -284,8 +284,9 @@
       // ---- interface d'inspection ----
       this.ui = new THREE.Group(); this.ui.visible = false; sc.add(this.ui);
       this.pivot = new THREE.Group(); sc.add(this.pivot);
-      this.fiche = panneau(0.52, 0.62, 1024, (g, W, H, p) => this.dessinerFiche(g, W, H, p));
-      this.fiche.position.set(-0.6, 1.5, -0.93); this.fiche.rotation.y = 0.5; this.ui.add(this.fiche);
+      const hFiche = this.data.pieces.some(p => p.industrie) ? 0.9 : 0.62;     // fiche plus haute s'il y a des détails industriels
+      this.fiche = panneau(0.52, hFiche, 1024, (g, W, H, p) => this.dessinerFiche(g, W, H, p));
+      this.fiche.position.set(-0.6, 1.5 + (hFiche - 0.62) / 2, -0.93); this.fiche.rotation.y = 0.5; this.ui.add(this.fiche);
       this.cadreDessin = new THREE.Mesh(new THREE.PlaneGeometry(0.645, 0.43), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
       this.cadreDessin.position.set(0.62, 1.53, -0.93); this.cadreDessin.rotation.y = -0.5; this.ui.add(this.cadreDessin);
       this.posDessin = { p: this.cadreDessin.position.clone(), r: -0.5 };
@@ -307,6 +308,7 @@
       this.rangeeD = new THREE.Group(); this.rangeeD.position.set(0.6, 1.245, -0.85); this.rangeeD.rotation.set(-0.3, -0.5, 0, 'YXZ'); this.ui.add(this.rangeeD);
       this.bGrand = ajout(bouton('Agrandir le dessin', 0.29, 0.07, 'grand'), this.rangeeD); this.bGrand.position.set(-0.17, 0, 0);
       this.bAnim = ajout(bouton('Animation', 0.29, 0.07, 'anim'), this.rangeeD); this.bAnim.position.set(0.17, 0, 0);
+      this.bVideo = ajout(bouton('▶ Vidéo de fonctionnement', 0.29, 0.07, 'video', { couleur: 'rgba(140,22,22,0.92)', couleurSurvol: '#d0392f' }), this.rangeeD);
     },
 
     construireBadges() {
@@ -380,6 +382,8 @@
       bloc('Matériau', p.material, 2);
       bloc('Lien avec le cours', p.courseLink, 3);
       if (p.model) bloc('Dans le modèle 3D', p.model, 2);
+      if (p.industrie) bloc('Détails industriels', p.industrie, 8);
+      if (p.video) { g.fillStyle = '#8c1616'; g.font = 'bold 34px Arial'; g.fillText('▶ Vidéo de fonctionnement : bouton à droite', 40, y); }
       g.fillStyle = '#b03a2e'; g.font = 'bold 30px Arial'; g.textAlign = 'center';
       g.fillText('PROVISOIRE — à valider par Pr. Najah', W / 2, H - 34);
     },
@@ -564,6 +568,7 @@
       else if (a === 'retour') { if (this.grand) this.basculerGrand(); else this.fermerInspection(); }
       else if (a === 'grand') this.basculerGrand();
       else if (a === 'anim') this.basculerAnim();
+      else if (a === 'video') this.ouvrirVideo();
       else if (a === 'rg' || a === 'rd' || a === 'rh' || a === 'rb') this.rotPas(a);
       else if (a === 'zp') this.zoomPas(1.2);
       else if (a === 'zm') this.zoomPas(1 / 1.2);
@@ -644,6 +649,17 @@
       if (this.anim) { this.anim = null; this.montrerDessin(this.pieces[this.insp.id]); }
       else { this.anim = nom; this.tAnim = 0; this.cadreDessin.material.map = this.animTex; this.cadreDessin.material.needsUpdate = true; }
     },
+    ouvrirVideo() {
+      if (!this.insp) return;
+      const p = this.pieces[this.insp.id]; if (!p.video) return;
+      let w = null;
+      try { w = window.open(p.video, '_blank'); if (w) w.opener = null; } catch (e) {}
+      if (!w) {          // ouverture bloquée (ex. choix au regard) : on affiche un lien à toucher
+        const l = document.getElementById('lien-video');
+        l.href = p.video; l.textContent = '▶ Vidéo : ' + p.name + ' (YouTube)'; l.hidden = false;
+        clearTimeout(this.tLien); this.tLien = setTimeout(() => (l.hidden = true), 10000);
+      }
+    },
     basculerGrand() { this.grand = !this.grand; this.placerDessin(this.grand); },
     placerDessin(grand) {
       const d = this.cadreDessin;
@@ -670,13 +686,17 @@
       if (this.ui.visible && this.insp) {
         const a = window.INDUCTA_ANIM.pourPiece[this.insp.id];
         this.bAnim.visible = !!a;
+        const pv = this.pieces[this.insp.id];
+        this.bVideo.visible = !!pv.video;
+        const rang = [this.bGrand, this.bAnim, this.bVideo].filter(b => b.visible);
+        rang.forEach((b, i) => b.position.set((i - (rang.length - 1) / 2) * 0.31, 0, 0));
         this.bAnim.userData.set('texte', this.anim ? 'Voir le dessin 2D' : 'Animation : ' + (a ? window.INDUCTA_ANIM.titres[a] : ''));
         this.bGrand.userData.set('texte', this.grand ? 'Réduire le dessin' : 'Agrandir le dessin');
         this.bGrand.userData.set('desact', false);
         this.fiche.visible = !this.grand; this.pivot.visible = !this.grand; this.rangeeI.visible = !this.grand;
       }
       const choix = regard ? 'garde le regard dessus (ou appuie sur le bouton)' : 'clique ou touche';
-      let titre = 'INDUCTA — ' + (this.data.titre || 'Comprendre le moteur asynchrone'), txt;
+      let titre = this.data.titre || 'INDUCTA — Comprendre le moteur asynchrone', txt;
       if (this.etat === 'chargement') txt = 'Chargement…';
       else if (this.etat === 'inspect' && this.insp) {
         const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;

@@ -28,3 +28,9 @@ body.stereo #sortie { display: block; }
   color: #fff; font-size: 22px; text-align: center; padding: 20px; }
 @media (orientation: portrait) { body.stereo #paysage { display: flex; } }
 a-scene .a-enter-vr, a-scene .a-orientation-modal { display: none !important; }
+
+/* lien vidéo YouTube (si l'ouverture directe est bloquée) */
+#lien-video { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; background: #b3261e; color: #fff;
+  font: 600 17px Arial, sans-serif; padding: 12px 20px; border-radius: 999px; text-decoration: none; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+#lien-video[hidden] { display: none; }
+.logo { letter-spacing: 0.14em; }

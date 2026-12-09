@@ -2,27 +2,27 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>INDUCTA – Comprendre le moteur du F-16</title>
+<title>Moteur turbofan à post-combustion – F-16</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="INDUCTA">
+<meta name="apple-mobile-web-app-title" content="Turbofan F-16">
 <meta name="theme-color" content="#11161d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone.png">
 <link rel="icon" href="icone.png">
-<link rel="stylesheet" href="css/inducta.css?v=3">
+<link rel="stylesheet" href="css/inducta.css?v=4">
 <script src="lib/aframe-v1.6.0.min.js"></script>
-<script src="js/dessin-anim.js?v=3"></script>
-<script src="js/inducta.js?v=3"></script>
+<script src="js/dessin-anim.js?v=4"></script>
+<script src="js/inducta.js?v=4"></script>
 </head>
 <body>
 
 <!-- ======== Écran d'accueil (HTML, hors casque) ======== -->
 <div id="accueil">
   <div class="carte">
-    <div class="logo">INDUCTA</div>
+    <div class="logo">MOTEUR TURBOFAN À POST-COMBUSTION</div>
     <h1>Comprendre le moteur du F-16</h1>
     <p class="sous">Phase 1 « Comprendre » · turbofan à post-combustion (type F100-PW-229) · prototype</p>
     <div id="chargement">Chargement du moteur 3D… <span id="pc">0 %</span></div>
@@ -32,6 +32,17 @@
       <button id="b-xr" hidden disabled>Mode WebXR (Android / Quest)</button>
     </div>
     <details>
+      <summary>Fiche industrielle du moteur</summary>
+      <ul>
+        <li><b>Constructeur</b> : Pratt &amp; Whitney (États-Unis) · <b>type</b> F100-PW-229, turbofan double corps à post-combustion.</li>
+        <li><b>Poussée</b> : ≈ 79 kN à sec, ≈ 129 kN avec post-combustion.</li>
+        <li><b>Masse</b> ≈ 1 740 kg · <b>longueur</b> 4,85 m · <b>diamètre</b> 1,18 m.</li>
+        <li><b>Rapport de pression</b> ≈ 32:1 · <b>taux de dilution</b> ≈ 0,36 · régulation numérique (DEEC).</li>
+        <li><b>Avions</b> : F-16C/D Block 52, F-15E.</li>
+        <li>Chaque pièce : fiche avec <b>détails industriels</b> (fabrication, matériaux, contrôles) et bouton <b>▶ Vidéo de fonctionnement</b>.</li>
+      </ul>
+    </details>
+    <details>
       <summary>Comment ça marche ?</summary>
       <ul>
         <li><b>Mode 3D</b> : glisse pour regarder autour, clique / touche une pièce ou un bouton.</li>
@@ -40,7 +51,7 @@
         <li><b>Manette / clavier</b> : bouton principal ou Entrée = choisir · flèches / joystick = tourner la pièce ·
           + / − = zoom · Échap = retour · R = recentrer.</li>
         <li>iPhone : pour enlever les barres de Safari, ajoute la page à l'écran d'accueil
-          (Partager → « Sur l'écran d'accueil »), puis ouvre INDUCTA depuis l'icône.</li>
+          (Partager → « Sur l'écran d'accueil »), puis ouvre l'appli depuis l'icône.</li>
       </ul>
     </details>
     <p class="statut">Contenu pédagogique <b>provisoire</b> — à valider par Pr. Said Najah · ENS Fès · Master IADAIG</p>
@@ -53,6 +64,7 @@
   <button id="h-centre" title="Recentrer">⟳ Recentrer</button>
 </div>
 <button id="sortie" title="Quitter le mode casque">✕</button>
+<a id="lien-video" target="_blank" rel="noopener" hidden></a>
 <div id="paysage">Tourne le téléphone à l'horizontale ↻</div>
 
 <a-scene inducta env-light
@@ -63,8 +75,8 @@
   loading-screen="enabled: false"
   background="color: #1a1f27">
   <a-assets timeout="60000">
-    <a-asset-item id="glb-moteur" src="modeles/moteur_f16.glb?v=3"></a-asset-item>
-    <a-asset-item id="glb-atelier" src="modeles/atelier.glb?v=3"></a-asset-item>
+    <a-asset-item id="glb-moteur" src="modeles/moteur_f16.glb?v=4"></a-asset-item>
+    <a-asset-item id="glb-atelier" src="modeles/atelier.glb?v=4"></a-asset-item>
   </a-assets>
 
   <a-entity light="type: hemisphere; color: #ffffff; groundColor: #4a4f57; intensity: 0.9"></a-entity>
