@@ -834,5 +834,131 @@
    "F03": "Le compresseur HP reste seul : il se dépose ensuite.",
    "F07": "En dernier, les arbres BP et HP avec leurs roulements."
   }
- }
+ },
+ "pannes": [
+  {
+   "titre": "Vibrations après un impact d'oiseau",
+   "symptomes": [
+    "Le pilote signale un choc au décollage",
+    "Vibrations du corps BP (N1) élevées",
+    "Légère perte de poussée"
+   ],
+   "suspects": [
+    "F02",
+    "F01",
+    "F05"
+   ],
+   "cause": "F02",
+   "defaut": "entaille",
+   "constat": "Aube du 1er étage de soufflante entaillée et tordue : un oiseau a été aspiré.",
+   "actions": [
+    [
+     "Déposer le module soufflante, remplacer les aubes abîmées et rééquilibrer",
+     true
+    ],
+    [
+     "Laver le moteur à l'eau et repartir",
+     false
+    ],
+    [
+     "Ouvrir davantage la tuyère",
+     false
+    ]
+   ],
+   "explication": "Une aube abîmée déséquilibre le rotor et peut casser : on la remplace, puis on rééquilibre."
+  },
+  {
+   "titre": "Température d'échappement trop haute",
+   "symptomes": [
+    "Température des gaz (EGT) au-dessus de la normale",
+    "Poussée en baisse à plein régime",
+    "Moteur avec beaucoup d'heures de vol"
+   ],
+   "suspects": [
+    "F05",
+    "F03",
+    "F09"
+   ],
+   "cause": "F05",
+   "defaut": "brulure",
+   "constat": "Bords d'aubes de turbine HP brûlés, revêtement thermique écaillé.",
+   "actions": [
+    [
+     "Remplacer les aubes de turbine HP en atelier (module cœur)",
+     true
+    ],
+    [
+     "Changer l'huile du moteur",
+     false
+    ],
+    [
+     "Remplacer la tuyère",
+     false
+    ]
+   ],
+   "explication": "Des aubes brûlées récupèrent mal l'énergie des gaz : le moteur chauffe et pousse moins."
+  },
+  {
+   "titre": "Point chaud dans la chambre de combustion",
+   "symptomes": [
+    "Démarrage plus long que d'habitude",
+    "Fumée noire au ralenti",
+    "Écart de température entre les capteurs autour de la turbine"
+   ],
+   "suspects": [
+    "F04",
+    "F02",
+    "F11"
+   ],
+   "cause": "F04",
+   "defaut": "brulure_chemise",
+   "constat": "Trace de brûlure et fissure sur la paroi, en face d'un injecteur encrassé.",
+   "actions": [
+    [
+     "Nettoyer ou remplacer l'injecteur et réparer la paroi",
+     true
+    ],
+    [
+     "Remplacer la soufflante",
+     false
+    ],
+    [
+     "Augmenter le débit de carburant",
+     false
+    ]
+   ],
+   "explication": "Un injecteur encrassé pulvérise mal : la flamme se concentre et brûle la paroi."
+  },
+  {
+   "titre": "Particules métalliques dans l'huile",
+   "symptomes": [
+    "Alarme du détecteur de particules (bouchon magnétique)",
+    "Pression d'huile qui fluctue",
+    "Léger bruit au ralenti"
+   ],
+   "suspects": [
+    "F07",
+    "F11",
+    "F08"
+   ],
+   "cause": "F07",
+   "defaut": "ecaillage",
+   "constat": "Piste de roulement de l'arbre écaillée (petits cratères).",
+   "actions": [
+    [
+     "Déposer le moteur, remplacer le roulement et rincer le circuit d'huile",
+     true
+    ],
+    [
+     "Ajouter de l'huile et repartir",
+     false
+    ],
+    [
+     "Remplacer la post-combustion",
+     false
+    ]
+   ],
+   "explication": "Un roulement écaillé finit par se bloquer : il faut le remplacer avant la panne grave."
+  }
+ ]
 }

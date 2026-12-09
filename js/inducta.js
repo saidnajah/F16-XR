@@ -258,6 +258,7 @@
       if (this.data.entrefer) defs.push(['entrefer', 'Entrefer']);
       if (this.rotors.length) defs.push(['regime', 'Démarrer le moteur'], ['simulation', 'Simulation']);
       if (this.data.exercice) defs.push(['exercice', 'Exercice : démonter']);
+      if (this.data.pannes) defs.push(['panne', 'Pannes (boroscope)']);
       defs.push(['centre', 'Recentrer'], ['quitter', 'Quitter le casque']);
       this.bPrincipaux = {};
       defs.forEach((d, i) => {
@@ -360,6 +361,16 @@
         const b = ajout(bouton('', 0.4, 0.12, 'exc:', { fs: 66 }), this.choixE);
         b.position.set((i - 1) * 0.42, 0, 0); return b;
       });
+      // ---- scénarios de panne ----
+      this.rangeeP = new THREE.Group(); this.rangeeP.position.set(0, 0.95, -1.0); this.rangeeP.rotation.x = -0.42; this.rangeeP.visible = false; sc.add(this.rangeeP);
+      this.bPsuiv = ajout(bouton('Panne suivante', 0.3, 0.085, 'pa-suiv', { fs: 58 }), this.rangeeP); this.bPsuiv.position.set(-0.17, 0, 0);
+      ajout(bouton('Quitter les pannes', 0.3, 0.085, 'pa-fin', { fs: 58, couleur: 'rgba(90,30,30,0.92)' }), this.rangeeP).position.set(0.17, 0, 0);
+      this.choixP = new THREE.Group(); this.choixP.position.set(0, 1.14, -0.95); this.choixP.visible = false; sc.add(this.choixP);
+      this.bChoixP = [0, 1, 2].map(i => { const b = ajout(bouton('', 0.4, 0.13, 'pac:', { fs: 46 }), this.choixP); b.position.set((i - 1) * 0.42, 0, 0); return b; });
+      this.boro = panneau(0.5, 0.5, 800, (g, W, H) => this.dessinerBoro(g, W, H));
+      this.boro.position.set(0, 1.5, -1.12); this.boro.visible = false; sc.add(this.boro);
+      this.rapport = panneau(0.46, 0.5, 900, (g, W, H) => this.dessinerRapport(g, W, H));
+      this.rapport.position.set(1.0, 1.55, -1.4); this.rapport.rotation.y = -0.6; this.rapport.visible = false; sc.add(this.rapport);
       this.score = panneau(0.46, 0.5, 900, (g, W, H) => this.dessinerScore(g, W, H));
       this.score.position.set(1.0, 1.55, -1.4); this.score.rotation.y = -0.6; this.score.visible = false; sc.add(this.score);
     },
@@ -615,6 +626,7 @@
       if (!a) return;
       if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
       if (this.etat === 'exercice' && !/^ex-|^exc:|^centre$|^quitter$/.test(a)) return;
+      if (this.etat === 'panne' && !/^pa-|^pac:|^centre$|^quitter$/.test(a)) return;
       if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
       else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
@@ -639,6 +651,10 @@
       else if (a === 'exercice') this.lancerExercice();
       else if (a === 'ex-indice') this.indiceEx();
       else if (a.startsWith('exc:')) this.choixExercice(a.slice(4));
+      else if (a === 'panne') this.lancerPanne();
+      else if (a.startsWith('pac:')) this.choixPanne(a.slice(4));
+      else if (a === 'pa-suiv') this.scenarioPanne((this.panne ? this.panne.s : -1) + 1);
+      else if (a === 'pa-fin') this.finPanne();
       else if (a === 'ex-reco') { this.finExercice(); this.lancerExercice(); }
       else if (a === 'ex-fin') this.finExercice();
       else if (a === 'rg' || a === 'rd' || a === 'rh' || a === 'rb') this.rotPas(a);
@@ -834,6 +850,185 @@
       bloc('Contrôles qualité', F.controles);
       g.fillStyle = '#b03a2e'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
       g.fillText('Gamme indicative à but pédagogique — PROVISOIRE, à valider', W / 2, H - 28);
+    },
+
+    /* ---------------- scénarios de panne (boroscope) ---------------- */
+    lancerPanne() {
+      if (this.etat === 'inspect') this.fermerInspection(true);
+      this.listeOuverte = false; this.cible = 0; this.setSurvol(null); this.regime = 0;
+      this.etat = 'panne'; this.scoresPanne = [];
+      this.scenarioPanne(0);
+    },
+    scenarioPanne(i) {
+      const L = this.data.pannes; if (i >= L.length) return;
+      this.eteindrePanne();
+      this.panne = { s: i, etape: 'inspect', vue: null, ang: 0, inspections: 0, faux: 0, erreurs: 0,
+        msg: 'Lis le rapport de vol à droite. Quelle pièce inspecter au boroscope ? Choisis un bouton.' };
+      this.majChoixPanne(); this.rapport.userData.redraw(); this.majUI();
+      this.bandeau('Panne ' + (i + 1) + ' : ' + L[i].titre + '. Choisis la pièce à inspecter.', 4500, '');
+    },
+    majChoixPanne() {
+      const P = this.panne, S = this.data.pannes[P.s];
+      let opts;
+      if (P.etape === 'inspect') opts = S.suspects.map(id => ({ a: 'pac:i' + id, t: 'Inspecter : ' + this.pieces[id].name, bon: id === S.cause }));
+      else if (P.etape === 'action') {
+        opts = S.actions.map((x, k) => ({ a: 'pac:a' + k, t: x[0], bon: x[1] }));
+        for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+      } else opts = [];
+      this.bChoixP.forEach((b, i) => {
+        const o = opts[i]; b.visible = !!o; if (!o) return;
+        b.userData.action = o.a; b.userData.bon = o.bon; b.userData.set('teinte', null); b.userData.set('accent', false); b.userData.set('texte', o.t);
+      });
+    },
+    choixPanne(c) {
+      const P = this.panne; if (!P || P.etape === 'fini') return;
+      const S = this.data.pannes[P.s];
+      if (c[0] === 'i' && P.etape === 'inspect') {
+        const id = c.slice(1); P.inspections++;
+        this.eteindrePanne(); P.vue = id;
+        this.groupes[id] && this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0xff7a00));
+        if (id === S.cause) {
+          P.etape = 'action'; P.msg = 'Défaut trouvé : ' + S.constat + ' Que faut-il faire ?';
+          this.bandeau('🔎 Défaut trouvé ! ' + S.constat, 5000, 'erreur');
+          this.majChoixPanne();
+        } else {
+          P.faux++; P.msg = 'Boroscope sur « ' + this.pieces[id].name + ' » : rien d\'anormal. Inspecte une autre pièce.';
+          this.bandeau('Rien d\'anormal sur « ' + this.pieces[id].name + ' ». Essaie une autre pièce.', 3500, '');
+          this.bChoixP.forEach(b => { if (b.userData.action === 'pac:i' + id) b.userData.set('teinte', '#55606b'); });
+          if (P.faux >= 2) this.bChoixP.forEach(b => b.userData.set('accent', !!b.userData.bon));
+        }
+      } else if (c[0] === 'a' && P.etape === 'action') {
+        const k = +c.slice(1), bon = S.actions[k][1];
+        if (!bon) {
+          P.erreurs++; P.msg = 'Non : « ' + S.actions[k][0] + ' » ne répare pas ce défaut. Choisis une autre action.';
+          this.bandeau('✘ Cette action ne répare pas le défaut.', 3500, 'erreur');
+          this.bChoixP.forEach(b => { if (b.userData.action === 'pac:a' + k) b.userData.set('teinte', '#b3261e'); });
+          if (P.erreurs >= 2) this.bChoixP.forEach(b => b.userData.set('accent', !!b.userData.bon));
+        } else {
+          P.etape = 'fini';
+          const pts = Math.max(0, 5 - (P.inspections - 1) - P.erreurs);
+          this.scoresPanne[P.s] = pts;
+          const dernier = P.s === this.data.pannes.length - 1;
+          const total = this.scoresPanne.reduce((a, b) => a + (b || 0), 0);
+          P.msg = '✔ Bonne réparation. ' + S.explication + ' Points : ' + pts + '/5.' + (dernier ? ' Bilan : ' + total + '/' + 5 * this.data.pannes.length + '.' : ' Touche « Panne suivante ».');
+          this.bandeau('✔ Panne réparée ! ' + pts + '/5 points.', 4000, 'ok');
+        }
+      }
+      this.rapport.userData.redraw(); this.majUI();
+    },
+    eteindrePanne() {
+      Object.values(this.groupes).forEach(gr => gr.meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0x000000)));
+    },
+    finPanne() {
+      this.eteindrePanne(); this.panne = null; this.etat = 'monte';
+      const b = document.getElementById('bandeau'); if (b) b.hidden = true;
+      this.majUI();
+    },
+    dessinerRapport(g, W, H) {
+      const P = this.panne; if (!P) return;
+      const S = this.data.pannes[P.s];
+      rr(g, 4, 4, W - 8, H - 8, 30); g.fillStyle = 'rgba(40,14,14,0.93)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#ff8a80'; g.stroke();
+      g.fillStyle = '#ffb4a9'; g.font = 'bold 46px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Rapport de vol', W / 2, 60);
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      let y = 140;
+      S.symptomes.forEach(t => {
+        g.fillStyle = '#ff8a80'; g.font = 'bold 40px Arial'; g.fillText('⚠', 36, y);
+        g.fillStyle = '#fff'; g.font = '36px Arial';
+        wrap(g, t, W - 130).forEach(l => { g.fillText(l, 94, y); y += 44; }); y += 18;
+      });
+      y = Math.max(y, H - 190);
+      g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(36, y - 40); g.lineTo(W - 36, y - 40); g.stroke();
+      g.fillStyle = '#cfe2ff'; g.font = '34px Arial';
+      g.fillText('Inspections : ' + P.inspections + '   ·   erreurs : ' + P.erreurs, 36, y + 6);
+      const tot = (this.scoresPanne || []).reduce((a, b) => a + (b || 0), 0);
+      g.fillText('Points : ' + tot + ' / ' + 5 * this.data.pannes.length, 36, y + 60);
+    },
+    dessinerBoro(g, W, H) {
+      const P = this.panne; if (!P || !P.vue) return;
+      const S = this.data.pannes[P.s], id = P.vue, defaut = id === S.cause ? S.defaut : null;
+      const VUES = { F01: 'aubes', F02: 'aubes', F03: 'aubes', F05: 'turbine', F06: 'turbine', F04: 'chemise', F08: 'chemise', F10: 'chemise', F07: 'roulement', F11: 'engrenages', F09: 'volets' };
+      const type = VUES[id] || 'chemise', cx = W / 2, cy = H / 2, R0 = W * 0.46, a0 = P.ang;
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.save(); g.beginPath(); g.arc(cx, cy, R0, 0, 2 * Math.PI); g.clip();
+      g.fillStyle = '#1b1d20'; g.fillRect(0, 0, W, H);
+      let marque = null;
+      if (type === 'aubes' || type === 'turbine') {
+        const N = type === 'aubes' ? 22 : 30, c1 = type === 'aubes' ? '#c7ced6' : '#b49a7a', c2 = type === 'aubes' ? '#6c7682' : '#5e4a36';
+        const r0 = R0 * 0.22, r1 = R0 * 1.1;
+        g.fillStyle = c2; g.beginPath(); g.arc(cx, cy, r0, 0, 2 * Math.PI); g.fill();
+        for (let i = 0; i < N; i++) {
+          const a = a0 + i * 2 * Math.PI / N, w0 = 0.07, w1 = 0.11, tw = 0.12;
+          const p = (r, da) => [cx + r * Math.cos(a + da), cy + r * Math.sin(a + da)];
+          const pts = [p(r0, -w0), p(r1, -w1 + tw), p(r1, w1 * 0.4 + tw), p(r0, w0)];
+          const gr = g.createLinearGradient(...p(r0, 0), ...p(r1, 0)); gr.addColorStop(0, c2); gr.addColorStop(0.6, c1); gr.addColorStop(1, c2);
+          g.fillStyle = gr; g.beginPath(); g.moveTo(...pts[0]); pts.slice(1).forEach(q => g.lineTo(...q)); g.closePath(); g.fill();
+          g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; g.stroke();
+          if (defaut === 'entaille' && i === 0) {          // aube entaillée et tordue
+            g.fillStyle = '#1b1d20'; g.beginPath(); g.moveTo(...p(R0 * 0.85, -0.03)); g.lineTo(...p(R0 * 0.5, 0.0)); g.lineTo(...p(R0 * 0.62, 0.06));
+            g.lineTo(...p(R0 * 0.55, 0.1)); g.lineTo(...p(R0 * 0.85, 0.16)); g.closePath(); g.fill();
+            g.strokeStyle = '#e0a060'; g.lineWidth = 5; g.beginPath(); g.moveTo(...p(R0 * 0.85, -0.03)); g.lineTo(...p(R0 * 0.5, 0.0)); g.lineTo(...p(R0 * 0.62, 0.06)); g.lineTo(...p(R0 * 0.55, 0.1)); g.lineTo(...p(R0 * 0.85, 0.16)); g.stroke();
+            marque = p(R0 * 0.62, 0.06);
+          }
+          if (defaut === 'brulure' && i < 3) {             // aubes brûlées, revêtement écaillé
+            const gb = g.createLinearGradient(...p(R0 * 0.55, 0), ...p(r1, 0)); gb.addColorStop(0, 'rgba(90,40,10,0)'); gb.addColorStop(1, 'rgba(40,15,5,0.95)');
+            g.fillStyle = gb; g.beginPath(); g.moveTo(...pts[0]); pts.slice(1).forEach(q => g.lineTo(...q)); g.closePath(); g.fill();
+            g.fillStyle = '#e8e2d0'; [0.6, 0.7, 0.8].forEach(f => { const q = p(R0 * f, 0.03); g.beginPath(); g.arc(q[0], q[1], 7, 0, 2 * Math.PI); g.fill(); });
+            if (i === 1) marque = p(R0 * 0.78, 0.05);
+          }
+        }
+      } else if (type === 'chemise') {
+        const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#8f8a80'); gr.addColorStop(1, '#4c4842'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+        const dx = (a0 * 40) % 40;
+        g.fillStyle = '#26231f';
+        for (let y = 40; y < H; y += 46) for (let x = -40 + dx; x < W + 40; x += 40) { g.beginPath(); g.arc(x + (y / 46 % 2) * 20, y, 6, 0, 2 * Math.PI); g.fill(); }
+        if (defaut === 'brulure_chemise') {
+          const x0 = cx - 60 + dx;
+          const gb = g.createRadialGradient(x0, cy, 10, x0, cy, 170); gb.addColorStop(0, 'rgba(20,10,5,0.95)'); gb.addColorStop(0.6, 'rgba(90,40,10,0.6)'); gb.addColorStop(1, 'rgba(90,40,10,0)');
+          g.fillStyle = gb; g.beginPath(); g.arc(x0, cy, 170, 0, 2 * Math.PI); g.fill();
+          g.strokeStyle = '#0d0907'; g.lineWidth = 5; g.beginPath(); g.moveTo(x0 - 120, cy - 30);
+          [[-70, 10], [-30, -20], [10, 25], [50, -5], [100, 30]].forEach(q => g.lineTo(x0 + q[0], cy + q[1])); g.stroke();
+          marque = [x0, cy];
+        }
+      } else if (type === 'roulement') {
+        g.fillStyle = '#6d737a'; g.beginPath(); g.arc(cx, cy, R0 * 0.95, 0, 2 * Math.PI); g.fill();
+        g.fillStyle = '#9aa1a8'; g.beginPath(); g.arc(cx, cy, R0 * 0.78, 0, 2 * Math.PI); g.fill();
+        g.fillStyle = '#3a3e43'; g.beginPath(); g.arc(cx, cy, R0 * 0.45, 0, 2 * Math.PI); g.fill();
+        for (let i = 0; i < 12; i++) {
+          const a = a0 * 0.5 + i * Math.PI / 6, x = cx + R0 * 0.62 * Math.cos(a), y = cy + R0 * 0.62 * Math.sin(a);
+          const gb = g.createRadialGradient(x - 10, y - 10, 2, x, y, 40); gb.addColorStop(0, '#f2f4f6'); gb.addColorStop(1, '#5d6268');
+          g.fillStyle = gb; g.beginPath(); g.arc(x, y, 36, 0, 2 * Math.PI); g.fill();
+        }
+        if (defaut === 'ecaillage') {
+          g.fillStyle = '#26221e';
+          [[0, -0.86], [0.08, -0.88], [-0.07, -0.85], [0.03, -0.9], [0.13, -0.86], [-0.12, -0.89]].forEach(q => { g.beginPath(); g.arc(cx + q[0] * R0, cy + q[1] * R0, 9 + 5 * Math.abs(q[0] * 10 % 1), 0, 2 * Math.PI); g.fill(); });
+          marque = [cx, cy - 0.87 * R0];
+        }
+      } else if (type === 'engrenages') {
+        g.fillStyle = '#7d848c';
+        for (let i = 0; i < 26; i++) { const a = a0 + i * 2 * Math.PI / 26; g.save(); g.translate(cx, cy); g.rotate(a); g.fillRect(R0 * 0.55, -14, R0 * 0.16, 28); g.restore(); }
+        g.beginPath(); g.arc(cx, cy, R0 * 0.57, 0, 2 * Math.PI); g.fill();
+        g.fillStyle = '#3a3e43'; g.beginPath(); g.arc(cx, cy, R0 * 0.2, 0, 2 * Math.PI); g.fill();
+      } else {
+        for (let i = 0; i < 16; i++) {
+          const a = a0 * 0.3 + i * 2 * Math.PI / 16;
+          g.fillStyle = i % 2 ? '#6b5d4e' : '#857464'; g.beginPath();
+          g.moveTo(cx + R0 * 0.3 * Math.cos(a - 0.15), cy + R0 * 0.3 * Math.sin(a - 0.15)); g.lineTo(cx + R0 * 1.1 * Math.cos(a - 0.22), cy + R0 * 1.1 * Math.sin(a - 0.22));
+          g.lineTo(cx + R0 * 1.1 * Math.cos(a + 0.22), cy + R0 * 1.1 * Math.sin(a + 0.22)); g.lineTo(cx + R0 * 0.3 * Math.cos(a + 0.15), cy + R0 * 0.3 * Math.sin(a + 0.15)); g.closePath(); g.fill();
+        }
+      }
+      const v = g.createRadialGradient(cx, cy, R0 * 0.78, cx, cy, R0); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.8)');
+      g.fillStyle = v; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,230,170,0.08)'; g.fillRect(0, 0, W, H);
+      if (marque) {
+        g.strokeStyle = '#ff3b30'; g.lineWidth = 6; g.setLineDash([16, 10]); g.beginPath(); g.arc(marque[0], marque[1], 70, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+        g.fillStyle = '#ff3b30'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.fillText('DÉFAUT', marque[0], marque[1] - 84);
+      }
+      g.restore();
+      g.strokeStyle = '#2d6b3a'; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, R0, 0, 2 * Math.PI); g.stroke();
+      g.strokeStyle = 'rgba(120,255,140,0.45)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 30, cy); g.lineTo(cx + 30, cy); g.moveTo(cx, cy - 30); g.lineTo(cx, cy + 30); g.stroke();
+      g.fillStyle = '#7CFC9A'; g.font = 'bold 30px monospace'; g.textAlign = 'left'; g.fillText('BOROSCOPE', 16, 40);
+      g.textAlign = 'right'; g.fillText(defaut ? 'DÉFAUT' : 'RAS', W - 16, 40);
+      g.textAlign = 'center'; g.font = 'bold 28px Arial'; g.fillText(this.pieces[id].name, cx, H - 16);
     },
 
     /* ---------------- exercice de démontage / remontage ---------------- */
@@ -1121,7 +1316,13 @@
       this.bPrincipaux.liste.userData.set('texte', this.listeOuverte ? 'Fermer la liste' : 'Liste des pièces');
       this.bPrincipaux.quitter.visible = st;
       if (this.bPrincipaux.regime) this.bPrincipaux.regime.userData.set('texte', ['Démarrer le moteur', 'Post-combustion', 'Arrêter le moteur'][this.regime]);
-      this.rangee.visible = this.etat !== 'inspect' && this.etat !== 'simulation' && this.etat !== 'exercice';
+      this.rangee.visible = !['inspect', 'simulation', 'exercice', 'panne'].includes(this.etat);
+      const enPanne = this.etat === 'panne' && !!this.panne;
+      this.rangeeP.visible = this.rapport.visible = enPanne;
+      this.choixP.visible = enPanne && this.panne.etape !== 'fini';
+      this.boro.visible = enPanne && !!this.panne.vue;
+      if (enPanne) { this.bPsuiv.visible = this.panne.etape === 'fini' && this.panne.s < this.data.pannes.length - 1;
+        this.rangeeP.children.forEach(b => b !== this.bPsuiv && b.position.set(this.bPsuiv.visible ? 0.17 : 0, 0, 0)); }
       const visP = Object.values(this.bPrincipaux).filter(b => b.visible);
       const parLigne = visP.length > 4 ? Math.ceil(visP.length / 2) : visP.length;      // deux lignes s'il y a beaucoup de boutons
       visP.forEach((b, i) => {
@@ -1167,7 +1368,12 @@
         const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;
         txt = this.grand ? 'Dessin agrandi. « Réduire le dessin » pour revenir.' :
           '◀ ▲ ▼ ▶ tourner · − + zoom · « Retour » remet la pièce à sa place.';
-      } else if (this.etat === 'exercice' && this.ex) {
+      } else if (this.etat === 'panne' && this.panne) {
+        const P = this.panne, S = this.data.pannes[P.s];
+        titre = 'Panne ' + (P.s + 1) + '/' + this.data.pannes.length + ' : ' + S.titre;
+        txt = P.msg;
+      }
+      else if (this.etat === 'exercice' && this.ex) {
         const E = this.ex, n = E.ordre.length;
         titre = 'Exercice · ' + (E.phase === 'fini' ? 'terminé' : (E.phase === 'demontage' ? 'démontage' : 'remontage') + ' · étape ' + Math.min(n, E.k + 1) + '/' + n);
         txt = E.msg;
@@ -1221,6 +1427,7 @@
       if (this.sim) this.majSim(dt);
       if (this.attenteEx && this.t === 0 && this.cible === 0) this.demarrerExercice();
       if (this.ex) this.majExercice(dt);
+      if (this.panne && this.boro.visible && this.frame % 3 === 0) { this.panne.ang += 0.05; this.boro.userData.redraw(); }
       // moteur F-16 en marche : rotors, flamme, son
       if (this.rotors.length) this.majRegime(dt);
       // manette / clavier
