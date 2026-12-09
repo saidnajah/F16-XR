@@ -87,6 +87,32 @@
     return m;
   }
   function visible(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
+  // Stations du cycle (valeurs pédagogiques approximatives, plein gaz au sol)
+  // p : bar, t : °C, v : m/s ; *pc : avec post-combustion
+  const STATIONS = [
+    { n: '0', nom: 'Air ambiant', id: 'F01', ph: 0, p: 1.01, t: 15, v: 0,
+      txt: "L'air de l'atmosphère : 1 bar et 15 °C. C'est le point de départ du cycle." },
+    { n: '2', nom: 'Entrée de la soufflante', id: 'F01', ph: 0, p: 0.98, t: 15, v: 160,
+      txt: "Les aubes directrices guident l'air vers la soufflante. Il est aspiré et accélère, la pression ne monte pas encore." },
+    { n: '21', nom: 'Sortie de la soufflante', id: 'F02', ph: 1, p: 3.8, t: 165, v: 170,
+      txt: "Les 3 étages de la soufflante compriment l'air ≈ 3,8 fois. Une partie part dans la dérivation (flux froid)." },
+    { n: '3', nom: 'Sortie du compresseur HP', id: 'F03', ph: 1, p: 32, t: 560, v: 120,
+      txt: "Les 10 étages HP montent la pression à ≈ 32 bar. Comprimer l'air le chauffe : ≈ 560 °C sans flamme !" },
+    { n: '4', nom: 'Sortie de la chambre', id: 'F04', ph: 2, p: 30.5, t: 1370, v: 90,
+      txt: "Le carburant brûle : la température monte à ≈ 1 370 °C. La pression reste presque la même (combustion à pression constante)." },
+    { n: '45', nom: 'Sortie de la turbine HP', id: 'F05', ph: 3, p: 8.5, t: 980, v: 250,
+      txt: "Détente : les gaz poussent les aubes de la turbine HP, qui entraîne le compresseur HP. Pression et température baissent." },
+    { n: '5', nom: 'Sortie de la turbine BP', id: 'F06', ph: 3, p: 3.6, t: 760, v: 300,
+      txt: "La turbine BP récupère encore de l'énergie pour entraîner la soufflante." },
+    { n: '7', nom: 'Canal de post-combustion', id: 'F08', ph: 3, p: 3.5, t: 560, v: 220, ppc: 3.3, tpc: 1900, vpc: 300,
+      txt: "Le flux chaud se mélange au flux froid de la dérivation : ≈ 560 °C.",
+      txtpc: "Post-combustion allumée : on brûle à nouveau du carburant, ≈ 1 900 °C ! Le moteur consomme beaucoup plus." },
+    { n: '9', nom: 'Sortie de la tuyère', id: 'F09', ph: 4, p: 1.01, t: 330, v: 650, tpc: 1250, vpc: 1050,
+      txt: "La tuyère transforme la pression en vitesse : les gaz sortent à ≈ 650 m/s. Pousser les gaz vers l'arrière pousse l'avion vers l'avant.",
+      txtpc: "Avec la post-combustion, les gaz sortent à ≈ 1 050 m/s : la poussée passe de ≈ 79 à ≈ 129 kN." },
+  ];
+  const PHASES = [['Admission', '#6fa8dc'], ['Compression', '#4da3ff'], ['Combustion', '#ff6b3d'], ['Détente', '#f2b632'], ['Éjection', '#9bd27a']];
+
   const ETAPES = [
     { t: 'Admission', g: ['F01', 'F02'], x: ['x0', 'xFan'], txt: "L'air entre et la soufflante l'aspire. Une partie va dans le cœur (flux chaud), le reste passe par le canal de dérivation (flux froid, en bleu)." },
     { t: 'Compression', g: ['F03'], x: ['xFan', 'xC'], txt: "Le compresseur HP (10 étages) comprime l'air du cœur environ 32 fois : le flux se resserre et se réchauffe." },
@@ -259,6 +285,7 @@
       if (this.rotors.length) defs.push(['regime', 'Démarrer le moteur'], ['simulation', 'Simulation']);
       if (this.data.exercice) defs.push(['exercice', 'Exercice : démonter']);
       if (this.data.pannes) defs.push(['panne', 'Pannes (boroscope)']);
+      if (this.data.modele && /f16/.test(this.data.modele)) defs.push(['cycle', 'Cycle thermo']);
       defs.push(['centre', 'Recentrer'], ['quitter', 'Quitter le casque']);
       this.bPrincipaux = {};
       defs.forEach((d, i) => {
@@ -361,6 +388,17 @@
         const b = ajout(bouton('', 0.4, 0.12, 'exc:', { fs: 66 }), this.choixE);
         b.position.set((i - 1) * 0.42, 0, 0); return b;
       });
+      // ---- cycle thermodynamique ----
+      this.rangeeC = new THREE.Group(); this.rangeeC.position.set(0, 0.95, -1.0); this.rangeeC.rotation.x = -0.42; this.rangeeC.visible = false; sc.add(this.rangeeC);
+      this.bCycle = {};
+      [['cy-prec', '◀ Station'], ['cy-suiv', 'Station ▶'], ['cy-pc', 'Post-comb. : NON'], ['cy-fin', 'Quitter le cycle']].forEach((d, i) => {
+        const b = ajout(bouton(d[1], 0.26, 0.085, d[0], { fs: 58, couleur: d[0] === 'cy-fin' ? 'rgba(90,30,30,0.92)' : undefined }), this.rangeeC);
+        b.position.set((i - 1.5) * 0.285, 0, 0); this.bCycle[d[0]] = b;
+      });
+      this.diagC = panneau(0.78, 0.5, 1400, (g, W, H) => this.dessinerCycle(g, W, H));
+      this.diagC.position.set(-0.98, 1.55, -1.25); this.diagC.rotation.y = 0.62; this.diagC.visible = false; sc.add(this.diagC);
+      this.ficheC = panneau(0.46, 0.5, 900, (g, W, H) => this.dessinerStation(g, W, H));
+      this.ficheC.position.set(1.0, 1.55, -1.4); this.ficheC.rotation.y = -0.6; this.ficheC.visible = false; sc.add(this.ficheC);
       // ---- scénarios de panne ----
       this.rangeeP = new THREE.Group(); this.rangeeP.position.set(0, 0.95, -1.0); this.rangeeP.rotation.x = -0.42; this.rangeeP.visible = false; sc.add(this.rangeeP);
       this.bPsuiv = ajout(bouton('Panne suivante', 0.3, 0.085, 'pa-suiv', { fs: 58 }), this.rangeeP); this.bPsuiv.position.set(-0.17, 0, 0);
@@ -627,6 +665,7 @@
       if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
       if (this.etat === 'exercice' && !/^ex-|^exc:|^centre$|^quitter$/.test(a)) return;
       if (this.etat === 'panne' && !/^pa-|^pac:|^centre$|^quitter$/.test(a)) return;
+      if (this.etat === 'cycle' && !/^cy-|^centre$|^quitter$/.test(a)) return;
       if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
       else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
@@ -652,6 +691,11 @@
       else if (a === 'ex-indice') this.indiceEx();
       else if (a.startsWith('exc:')) this.choixExercice(a.slice(4));
       else if (a === 'panne') this.lancerPanne();
+      else if (a === 'cycle') this.lancerCycle();
+      else if (a === 'cy-prec') this.stationCycle(this.cycle.k - 1);
+      else if (a === 'cy-suiv') this.stationCycle(this.cycle.k + 1);
+      else if (a === 'cy-pc') { this.cycle.pc = !this.cycle.pc; this.stationCycle(this.cycle.k); }
+      else if (a === 'cy-fin') this.finCycle();
       else if (a.startsWith('pac:')) this.choixPanne(a.slice(4));
       else if (a === 'pa-suiv') this.scenarioPanne((this.panne ? this.panne.s : -1) + 1);
       else if (a === 'pa-fin') this.finPanne();
@@ -850,6 +894,112 @@
       bloc('Contrôles qualité', F.controles);
       g.fillStyle = '#b03a2e'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
       g.fillText('Gamme indicative à but pédagogique — PROVISOIRE, à valider', W / 2, H - 28);
+    },
+
+    /* ---------------- cycle thermodynamique (Brayton) ---------------- */
+    lancerCycle() {
+      if (this.etat === 'inspect') this.fermerInspection(true);
+      this.listeOuverte = false; this.cible = 0; this.setSurvol(null);
+      this.initSon(); this.etat = 'cycle';
+      this.cycle = { k: 0, pc: false, t: 0 };
+      if (this.groupes.F10) this.groupes.F10.obj.visible = false;      // carter caché : on voit l'intérieur
+      this.stationCycle(0);
+      this.bandeau('Cycle thermo : suis l\'air dans le moteur avec « Station ▶ ». Regarde la pression et la température changer.', 5000, 'ok');
+    },
+    stationCycle(k) {
+      const C = this.cycle; if (!C) return;
+      C.k = clamp(k, 0, STATIONS.length - 1); C.t = 0;
+      this.eteindrePanne();
+      this.regime = C.pc ? 2 : 1;
+      const S = STATIONS[C.k], gr = this.groupes[S.id];
+      if (gr) {
+        this.el.object3D.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(gr.obj), c = box.getCenter(new V3());
+        this.marqueSim.userData.redraw('Station ' + S.n + ' · ' + S.nom);
+        const loc = this.el.object3D.worldToLocal(new V3(c.x, box.max.y + 0.09, c.z));
+        this.marqueSim.position.copy(loc); this.marqueSim.visible = true;
+      }
+      this.diagC.userData.redraw(); this.ficheC.userData.redraw(); this.majUI();
+    },
+    finCycle() {
+      this.eteindrePanne(); this.cycle = null; this.regime = 0; this.etat = 'monte';
+      if (this.groupes.F10) this.groupes.F10.obj.visible = true;
+      this.marqueSim.visible = false;
+      const b = document.getElementById('bandeau'); if (b) b.hidden = true;
+      this.majUI();
+    },
+    valStation(S, pc) {
+      return { p: pc && S.ppc !== undefined ? S.ppc : S.p, t: pc && S.tpc !== undefined ? S.tpc : S.t, v: pc && S.vpc !== undefined ? S.vpc : S.v };
+    },
+    dessinerCycle(g, W, H) {
+      const C = this.cycle; if (!C) return;
+      rr(g, 4, 4, W - 8, H - 8, 30); g.fillStyle = 'rgba(12,22,40,0.94)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#4da3ff'; g.stroke();
+      g.fillStyle = '#fff'; g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('Cycle de Brayton : l\'air dans le moteur', W / 2, 52);
+      const x0 = 130, x1 = W - 130, y0 = 120, y1 = H - 150, n = STATIONS.length, dx = (x1 - x0) / (n - 1);
+      const X = i => x0 + i * dx, PMAX = 35, TMAX = 2000;
+      const YP = p => y1 - (y1 - y0) * p / PMAX, YT = t => y1 - (y1 - y0) * t / TMAX;
+      // bandes des phases
+      let i0 = 0;
+      for (let i = 1; i <= n; i++) if (i === n || STATIONS[i].ph !== STATIONS[i0].ph) {
+        const ph = PHASES[STATIONS[i0].ph], xa = i0 === 0 ? x0 - dx / 2 : X(i0) - dx / 2, xb = i === n ? x1 + dx / 2 : X(i - 1) + dx / 2;
+        g.fillStyle = ph[1] + '22'; g.fillRect(xa, y0 - 10, xb - xa, y1 - y0 + 10);
+        g.fillStyle = ph[1]; g.font = 'bold 26px Arial'; g.fillText(ph[0], (xa + xb) / 2, y0 + 8);
+        i0 = i;
+      }
+      // axes
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0 - dx / 2, y1); g.lineTo(x1 + dx / 2, y1); g.stroke();
+      g.font = '24px Arial'; g.textAlign = 'right'; g.fillStyle = '#7fbfff';
+      [0, 10, 20, 30].forEach(v => g.fillText(v + ' bar', x0 - dx / 2 - 6, YP(v)));
+      g.textAlign = 'left'; g.fillStyle = '#ffb07a';
+      [0, 500, 1000, 1500, 2000].forEach(v => g.fillText(v + ' °C', x1 + dx / 2 + 6, YT(v)));
+      // pression : barres bleues
+      const V = STATIONS.map(S => this.valStation(S, C.pc));
+      V.forEach((v, i) => {
+        g.fillStyle = i === C.k ? '#7fbfff' : 'rgba(77,163,255,0.55)';
+        g.fillRect(X(i) - dx * 0.22, YP(v.p), dx * 0.44, y1 - YP(v.p));
+      });
+      // température : courbe orange
+      g.strokeStyle = '#ff8c32'; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath();
+      V.forEach((v, i) => (i ? g.lineTo(X(i), YT(v.t)) : g.moveTo(X(i), YT(v.t)))); g.stroke();
+      V.forEach((v, i) => { g.fillStyle = i === C.k ? '#fff' : '#ff8c32'; g.beginPath(); g.arc(X(i), YT(v.t), i === C.k ? 14 : 9, 0, 2 * Math.PI); g.fill(); });
+      // station courante
+      g.strokeStyle = '#fff'; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(X(C.k), y0 + 24); g.lineTo(X(C.k), y1); g.stroke(); g.setLineDash([]);
+      // étiquettes des stations
+      g.textAlign = 'center';
+      STATIONS.forEach((S, i) => {
+        g.fillStyle = i === C.k ? '#fff' : '#9fb3c8'; g.font = (i === C.k ? 'bold ' : '') + '28px Arial';
+        g.fillText(S.n, X(i), y1 + 30);
+        g.font = '20px Arial'; g.fillText(this.pieces[S.id] ? this.pieces[S.id].num : '', X(i), y1 + 58);
+      });
+      // légende
+      g.font = '28px Arial'; g.textAlign = 'left';
+      g.fillStyle = '#4da3ff'; g.fillRect(x0 - 40, H - 62, 34, 24); g.fillStyle = '#fff'; g.fillText('Pression (bar)', x0 + 4, H - 50);
+      g.strokeStyle = '#ff8c32'; g.lineWidth = 7; g.beginPath(); g.moveTo(x0 + 250, H - 50); g.lineTo(x0 + 290, H - 50); g.stroke();
+      g.fillText('Température (°C)', x0 + 302, H - 50);
+      g.fillStyle = '#9fb3c8'; g.font = 'italic 24px Arial'; g.textAlign = 'right';
+      g.fillText('valeurs approximatives' + (C.pc ? ' · post-combustion' : ' · plein gaz sec'), W - 40, H - 50);
+    },
+    dessinerStation(g, W, H) {
+      const C = this.cycle; if (!C) return;
+      const S = STATIONS[C.k], v = this.valStation(S, C.pc), ph = PHASES[S.ph];
+      rr(g, 4, 4, W - 8, H - 8, 30); g.fillStyle = 'rgba(12,22,40,0.94)'; g.fill(); g.lineWidth = 6; g.strokeStyle = ph[1]; g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = ph[1]; g.font = 'bold 40px Arial'; g.fillText(ph[0].toUpperCase(), W / 2, 58);
+      g.fillStyle = '#fff'; g.font = 'bold 42px Arial'; g.fillText('Station ' + S.n, W / 2, 116);
+      g.fillStyle = '#cfe2ff'; g.font = '32px Arial'; g.fillText(S.nom, W / 2, 162);
+      const L = [['Pression', v.p.toFixed(v.p < 10 ? 2 : 1).replace('.', ',') + ' bar', '#7fbfff', v.p / 35],
+                 ['Température', Math.round(v.t).toLocaleString('fr-FR') + ' °C', '#ff8c32', v.t / 2000],
+                 ['Vitesse de l\'air', Math.round(v.v) + ' m/s', '#9bd27a', v.v / 1100]];
+      L.forEach((l, i) => {
+        const y = 250 + i * 150;
+        g.textAlign = 'left'; g.fillStyle = '#cfe2ff'; g.font = '36px Arial'; g.fillText(l[0], 44, y);
+        g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = 'bold 50px Arial'; g.fillText(l[1], W - 44, y);
+        g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(44, y + 42, W - 88, 18);
+        g.fillStyle = l[2]; g.fillRect(44, y + 42, (W - 88) * clamp(l[3], 0, 1), 18);
+      });
+      g.textAlign = 'center'; g.fillStyle = '#9fb3c8'; g.font = '28px Arial';
+      g.fillText('Poussée du moteur : ≈ ' + (C.pc ? 129 : 79) + ' kN', W / 2, H - 70);
     },
 
     /* ---------------- scénarios de panne (boroscope) ---------------- */
@@ -1316,7 +1466,14 @@
       this.bPrincipaux.liste.userData.set('texte', this.listeOuverte ? 'Fermer la liste' : 'Liste des pièces');
       this.bPrincipaux.quitter.visible = st;
       if (this.bPrincipaux.regime) this.bPrincipaux.regime.userData.set('texte', ['Démarrer le moteur', 'Post-combustion', 'Arrêter le moteur'][this.regime]);
-      this.rangee.visible = !['inspect', 'simulation', 'exercice', 'panne'].includes(this.etat);
+      this.rangee.visible = !['inspect', 'simulation', 'exercice', 'panne', 'cycle'].includes(this.etat);
+      this.rangeeC.visible = this.diagC.visible = this.ficheC.visible = this.etat === 'cycle';
+      if (this.cycle) {
+        this.bCycle['cy-pc'].userData.set('texte', 'Post-comb. : ' + (this.cycle.pc ? 'OUI' : 'NON'));
+        this.bCycle['cy-pc'].userData.set('accent', this.cycle.pc);
+        this.bCycle['cy-prec'].userData.set('desact', this.cycle.k === 0);
+        this.bCycle['cy-suiv'].userData.set('desact', this.cycle.k === STATIONS.length - 1);
+      }
       const enPanne = this.etat === 'panne' && !!this.panne;
       this.rangeeP.visible = this.rapport.visible = enPanne;
       this.choixP.visible = enPanne && this.panne.etape !== 'fini';
@@ -1368,7 +1525,12 @@
         const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;
         txt = this.grand ? 'Dessin agrandi. « Réduire le dessin » pour revenir.' :
           '◀ ▲ ▼ ▶ tourner · − + zoom · « Retour » remet la pièce à sa place.';
-      } else if (this.etat === 'panne' && this.panne) {
+      } else if (this.etat === 'cycle' && this.cycle) {
+        const S = STATIONS[this.cycle.k];
+        titre = 'Cycle thermo · station ' + S.n + ' (' + (this.cycle.k + 1) + '/' + STATIONS.length + ') : ' + S.nom;
+        txt = (this.cycle.pc && S.txtpc) || S.txt;
+      }
+      else if (this.etat === 'panne' && this.panne) {
         const P = this.panne, S = this.data.pannes[P.s];
         titre = 'Panne ' + (P.s + 1) + '/' + this.data.pannes.length + ' : ' + S.titre;
         txt = P.msg;
@@ -1427,6 +1589,12 @@
       if (this.sim) this.majSim(dt);
       if (this.attenteEx && this.t === 0 && this.cible === 0) this.demarrerExercice();
       if (this.ex) this.majExercice(dt);
+      if (this.cycle) {
+        const C = this.cycle; C.t += dt;
+        const on = Math.floor(C.t * 2.5) % 2 === 0, gr = this.groupes[STATIONS[C.k].id];
+        if (gr) gr.meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(on ? 0xff7a00 : 0x552200));
+        if (this.el.camera) { const pc = new V3(); this.el.camera.getWorldPosition(pc); this.marqueSim.lookAt(pc); }
+      }
       if (this.panne && this.boro.visible && this.frame % 3 === 0) { this.panne.ang += 0.05; this.boro.userData.redraw(); }
       // moteur F-16 en marche : rotors, flamme, son
       if (this.rotors.length) this.majRegime(dt);
