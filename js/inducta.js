@@ -67,7 +67,7 @@
     const m = panneau(w, h, Math.round(560 * w / 0.26), function (g, W, H) {
       const r = H * 0.28;
       rr(g, 4, 4, W - 8, H - 8, r);
-      g.fillStyle = etat.desact ? 'rgba(60,66,74,0.85)' : (etat.survol ? (o.couleurSurvol || '#2f7fd0') : (o.couleur || 'rgba(16,38,66,0.92)'));
+      g.fillStyle = etat.desact ? 'rgba(60,66,74,0.85)' : (etat.survol ? (o.couleurSurvol || '#2f7fd0') : (etat.accent ? '#c26f00' : (o.couleur || 'rgba(16,38,66,0.92)')));
       g.fill();
       g.lineWidth = etat.survol ? 8 : 5; g.strokeStyle = etat.survol ? '#ffffff' : '#4da3ff'; g.stroke();
       if (etat.progres > 0) {
@@ -344,6 +344,11 @@
         const b = ajout(bouton(d[1], 0.26, 0.085, d[0], { fs: 58, couleur: d[0] === 'ex-fin' ? 'rgba(90,30,30,0.92)' : undefined }), this.rangeeE);
         b.position.set((i - 1) * 0.285, 0, 0);
       });
+      this.choixE = new THREE.Group(); this.choixE.position.set(0, 1.74, -1.3); this.choixE.visible = false; sc.add(this.choixE);
+      this.bChoix = [0, 1, 2].map(i => {
+        const b = ajout(bouton('', 0.4, 0.12, 'exc:', { fs: 66 }), this.choixE);
+        b.position.set((i - 1) * 0.42, 0, 0); return b;
+      });
       this.score = panneau(0.46, 0.5, 900, (g, W, H) => this.dessinerScore(g, W, H));
       this.score.position.set(1.0, 1.55, -1.4); this.score.rotation.y = -0.6; this.score.visible = false; sc.add(this.score);
     },
@@ -598,7 +603,7 @@
     action(a) {
       if (!a) return;
       if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
-      if (this.etat === 'exercice' && !/^ex-|^centre$|^quitter$/.test(a)) return;
+      if (this.etat === 'exercice' && !/^ex-|^exc:|^centre$|^quitter$/.test(a)) return;
       if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
       else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
@@ -618,6 +623,7 @@
       else if (a === 'sim-fin') this.finSim();
       else if (a === 'exercice') this.lancerExercice();
       else if (a === 'ex-indice') this.indiceEx();
+      else if (a.startsWith('exc:')) this.choixExercice(a.slice(4));
       else if (a === 'ex-reco') { this.finExercice(); this.lancerExercice(); }
       else if (a === 'ex-fin') this.finExercice();
       else if (a === 'rg' || a === 'rd' || a === 'rh' || a === 'rb') this.rotPas(a);
@@ -753,9 +759,10 @@
       this.attenteEx = false;
       const X = this.data.exercice, ordre = X.ordreDemontage.filter(id => this.groupes[id]);
       this.ex = { ordre, raisons: X.raisons, phase: 'demontage', k: 0, erreurs: 0, indices: 0, temps: 0, l: {}, cib: {}, flash: null,
-        msg: 'Moteur monté. Touche la pièce à déposer EN PREMIER. Réfléchis à ce qui bloque l\'accès aux autres pièces.' };
+        erreursEtape: 0, msg: 'Quelle pièce enlever EN PREMIER ? Choisis un des 3 boutons au-dessus du moteur (ou touche la pièce).' };
       ordre.forEach(id => { this.ex.l[id] = 0; this.ex.cib[id] = 0; });
-      this.etat = 'exercice'; this.majUI(); this.score.userData.redraw();
+      this.etat = 'exercice'; this.majChoix(); this.majUI(); this.score.userData.redraw();
+      this.bandeau('Choisis la pièce à enlever en premier parmi les 3 boutons. Si tu te trompes 2 fois, la bonne réponse s\'allume.', 6000, 'ok');
     },
     choixExercice(id) {
       const E = this.ex; if (!E || E.phase === 'fini') return;
@@ -766,10 +773,10 @@
       if (E.phase === 'demontage' && E.cib[id] === 1) { E.msg = nom(id) + ' est déjà déposée.'; this.majUI(); return; }
       if (E.phase === 'remontage' && E.cib[id] === 0) { E.msg = nom(id) + ' est déjà remontée.'; this.majUI(); return; }
       if (id !== attendu) {
-        E.erreurs++; E.flash = { id, t: 0.8, hex: 0x8a1c1c };
+        E.erreurs++; E.erreursEtape++; E.flash = { id, t: 0.8, hex: 0x8a1c1c };
         E.msg = 'Pas encore « ' + this.pieces[id].name + ' ». ' + (E.phase === 'demontage' ? 'Une autre pièce la bloque. ' : 'Remonte d\'abord la pièce la plus intérieure. ') + 'Erreurs : ' + E.erreurs + '.';
       } else {
-        E.cib[id] = E.phase === 'demontage' ? 1 : 0; E.flash = { id, t: 0.8, hex: 0x1d7a3a };
+        E.cib[id] = E.phase === 'demontage' ? 1 : 0; E.flash = { id, t: 0.8, hex: 0x1d7a3a }; E.erreursEtape = 0;
         E.msg = '✔ ' + nom(id) + '. ' + (E.phase === 'demontage' ? E.raisons[id] : 'Bien remontée.');
         E.k++;
         if (E.k >= E.ordre.length) {
@@ -783,6 +790,8 @@
         }
       }
       this.bandeau(E.msg, E.phase === 'fini' ? 8000 : 3500, id !== attendu && E.phase !== 'fini' ? 'erreur' : 'ok');
+      if (id !== attendu && E.erreursEtape >= 2) { this.indiceEx(true); return; }      // aide automatique (gratuite)
+      this.majChoix(id === attendu);
       this.majUI(); this.score.userData.redraw();
     },
     bandeau(txt, ms, genre) {
@@ -790,16 +799,37 @@
       b.textContent = txt; b.className = genre || ''; b.hidden = false;
       clearTimeout(this.tBandeau); this.tBandeau = setTimeout(() => (b.hidden = true), ms || 3500);
     },
-    indiceEx() {
+    indiceEx(auto) {
       const E = this.ex; if (!E || E.phase === 'fini') return;
       const attendu = E.phase === 'demontage' ? E.ordre[E.k] : E.ordre[E.ordre.length - 1 - E.k];
-      E.indices++; E.flash = { id: attendu, t: 4, hex: 0xff7a00, clignote: true, marque: true };
-      E.msg = 'Indice : la pièce qui clignote en orange, « ' + this.pieces[attendu].name + ' ».';
+      if (!auto) E.indices++;
+      E.flash = { id: attendu, t: 4, hex: 0xff7a00, clignote: true, marque: true };
+      E.msg = (auto ? 'Aide : c\'est' : 'Indice : c\'est') + ' « ' + this.pieces[attendu].name + ' » (bouton et pièce en orange).';
+      this.bChoix.forEach(b => b.userData.set('accent', b.userData.action === 'exc:' + attendu));
       const box = new THREE.Box3().setFromObject(this.groupes[attendu].obj), c = box.getCenter(new V3());
       this.marqueSim.userData.redraw('Indice : ' + this.pieces[attendu].name);
       this.marqueSim.position.set(c.x, box.max.y + 0.09, c.z); this.marqueSim.visible = true;
       this.bandeau('💡 ' + E.msg, 4000);
       this.majUI(); this.score.userData.redraw();
+    },
+    majChoix(nouveau) {
+      const E = this.ex; if (!E) return;
+      if (E.phase === 'fini') { this.choixE.visible = false; return; }
+      const attendu = E.phase === 'demontage' ? E.ordre[E.k] : E.ordre[E.ordre.length - 1 - E.k];
+      // on garde les mêmes choix après une erreur ; on en tire de nouveaux après une bonne réponse
+      if (nouveau === false && E.opts && E.opts.includes(attendu)) return;
+      const reste = E.ordre.filter(id => id !== attendu && E.cib[id] === (E.phase === 'demontage' ? 0 : 1));
+      for (let i = reste.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [reste[i], reste[j]] = [reste[j], reste[i]]; }
+      const opts = [attendu].concat(reste.slice(0, 2));
+      for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+      E.opts = opts;
+      this.bChoix.forEach((b, i) => {
+        const id = opts[i]; b.visible = !!id;
+        if (!id) return;
+        b.userData.action = 'exc:' + id; b.userData.set('accent', false);
+        b.userData.set('texte', this.pieces[id].num + ' · ' + this.pieces[id].name);
+      });
+      const n = opts.length; this.bChoix.forEach((b, i) => b.position.set((i - (n - 1) / 2) * 0.42, 0, 0));
     },
     majExercice(dt) {
       const E = this.ex;
@@ -1011,6 +1041,7 @@
         b.position.set((col - (nLig - 1) / 2) * 0.285, visP.length > parLigne ? 0.1 - lig * 0.1 : 0, 0);
       });
       this.rangeeE.visible = this.score.visible = this.etat === 'exercice';
+      this.choixE.visible = this.etat === 'exercice' && !!this.ex && this.ex.phase !== 'fini';
       this.rangeeS.visible = this.jauges.visible = this.etat === 'simulation';
       if (this.sim) this.bSim['sim-pause'].userData.set('texte', this.sim.pause ? 'Lecture' : 'Pause');
       this.liste.visible = this.listeOuverte && this.etat !== 'inspect';
