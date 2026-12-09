@@ -43,3 +43,7 @@ a-scene .a-enter-vr, a-scene .a-orientation-modal { display: none !important; }
 #bandeau.erreur { background: #b3261e; }
 #bandeau[hidden] { display: none; }
 body.stereo #bandeau { display: none; }
+
+/* lien vers la page de réalité augmentée */
+.bouton-ra { flex: 1 1 180px; display: block; text-align: center; text-decoration: none; color: #111; background: #ff8c32;
+  font: 700 16px Arial, sans-serif; padding: 14px 12px; border-radius: 12px; }

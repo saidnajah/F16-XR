@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Moteur turbofan à post-combustion – F-16 · Réalité augmentée</title>
+<style>
+  :root{--bg:#0d1117;--panel:rgba(13,17,23,.86);--line:#30363d;--txt:#e6edf3;--mut:#8b949e;--acc:#58a6ff;--warn:#ff8c32;--sel:#ffd33d}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+  canvas{display:block;touch-action:none}
+  #ui{position:fixed;inset:0;pointer-events:none}
+  #ui > *{pointer-events:auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(6px)}
+  button{font:inherit;color:var(--txt);background:#21262d;border:1px solid var(--line);border-radius:10px;padding:9px 6px;cursor:pointer}
+  button.on{background:#1f3a5f;border-color:var(--acc)}
+  button:disabled{opacity:.4}
+  button.big{font-weight:700;font-size:16px;padding:12px 14px}
+  #top{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px}
+  .st{text-align:center}
+  .st span{display:block;font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+  .st b{font-size:16px;font-variant-numeric:tabular-nums}
+  .st.ab b{color:var(--warn)}
+  #panel{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));padding:10px;display:flex;flex-direction:column;gap:8px;max-width:520px;margin:0 auto}
+  .row{display:flex;gap:8px;align-items:center}
+  #bRun{flex:0 0 112px}
+  #bRun.on{background:#5a2a12;border-color:var(--warn)}
+  .thr{flex:1}
+  .thr label{font-size:12px;color:var(--mut)}
+  input[type=range]{width:100%;accent-color:var(--warn);height:28px;margin:0}
+  .ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin-top:-4px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  #chips::-webkit-scrollbar{display:none}
+  #chips button{flex:0 0 auto;border-radius:999px;padding:7px 12px;font-size:13px;white-space:nowrap}
+  #chips button.on{background:#3d3412;border-color:var(--sel);color:var(--sel)}
+  #info{position:absolute;left:8px;right:8px;max-width:520px;margin:0 auto;padding:12px 14px}
+  #info h2{margin:0 26px 4px 0;font-size:16px;color:var(--sel)}
+  #info p{margin:0 0 6px;font-size:13px;color:#c9d1d9}
+  #info ul{margin:0 0 8px;padding-left:18px;font-size:12px;color:var(--mut)}
+  #info .x{position:absolute;top:6px;right:8px;background:none;border:0;font-size:20px;color:var(--mut)}
+  #hint{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);width:min(320px,86vw);padding:14px;text-align:center;border-color:var(--sel);pointer-events:none}
+  #hint b{display:block;color:var(--sel);font-size:16px;margin-bottom:4px}
+  #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,17,23,.72);padding:20px}
+  #start .card{max-width:380px;padding:20px;text-align:center}
+  #start h1{margin:0 0 6px;font-size:20px}
+  #start p{color:#c9d1d9;margin:0 0 14px}
+  #start .msg{font-size:13px;color:var(--mut);text-align:left;background:#161b22;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 14px}
+  #start .msg code{color:var(--txt);word-break:break-all}
+  #start button{width:100%;margin-bottom:8px}
+  #start a{color:var(--acc);font-size:13px}
+  #bAR{background:var(--warn);border-color:var(--warn);color:#111}
+  .xr-only{display:none}
+  body.ar .xr-only{display:block}
+  body.ar .no-xr{display:none}
+  #load{position:absolute;top:0;left:0;height:3px;background:var(--acc);width:0;transition:width .2s}
+  [hidden]{display:none!important}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="ui">
+  <div id="load"></div>
+  <div id="top" class="card">
+    <div class="st"><span>N1 (BP)</span><b id="sN1">0 %</b></div>
+    <div class="st"><span>N2 (HP)</span><b id="sN2">0 %</b></div>
+    <div class="st"><span>Poussée</span><b id="sT">0 kN</b></div>
+    <div class="st ab"><span>Post-comb.</span><b id="sAB">OFF</b></div>
+  </div>
+  <div id="hint" class="card" hidden><b>Placer le moteur</b>Vise une table ou le sol et bouge lentement le téléphone. Quand le cercle jaune apparaît, touche l'écran.</div>
+  <div id="info" class="card" hidden>
+    <button class="x" id="infoX" aria-label="Fermer">×</button>
+    <h2 id="iName"></h2><p id="iDesc"></p><ul id="iSpecs"></ul>
+    <div class="row"><button id="bIso" style="flex:1">Isoler cette pièce</button><button id="bVid" style="flex:1">▶ Vidéo</button></div>
+  </div>
+  <div id="panel" class="card">
+    <div class="row">
+      <button id="bRun" class="big">Démarrer</button>
+      <div class="thr">
+        <label>Manette des gaz : <b id="thrV">0 %</b></label>
+        <input id="thr" type="range" min="0" max="100" value="0">
+        <div class="ticks"><span>Ralenti</span><span style="margin-left:50%">MIL</span><span>PC</span></div>
+      </div>
+    </div>
+    <div class="grid">
+      <button id="bExp">Vue éclatée</button>
+      <button id="bCut">Carter : plein</button>
+      <button id="bSnd" class="on">Son</button>
+      <button id="bDemo">Démo auto</button>
+      <button id="bScale" class="xr-only">Maquette</button>
+      <button id="bPlace" class="xr-only">Replacer</button>
+      <button id="bBack" class="no-xr">← Atelier XR</button>
+    </div>
+    <div id="chips"></div>
+  </div>
+  <div id="start">
+    <div class="card">
+      <h1>Moteur du F-16 en réalité augmentée</h1>
+      <p>Pose le moteur sur une vraie table ou sur le sol, démarre-le, écoute-le et touche ses pièces.</p>
+      <div class="msg" id="startMsg">Vérification de la réalité augmentée…</div>
+      <button id="bAR" class="big" disabled>Lancer la réalité augmentée</button>
+      <button id="b3D">Voir en 3D sur l'écran</button>
+      <a href="index.html">← Retour à l'atelier XR</a>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+/* ------------------------------------------------------------ */
+/* Fiches pédagogiques (clés = propriété "component" du .glb)   */
+/* ------------------------------------------------------------ */
+const INFO = {
+  inlet:{short:"Entrée d'air", name:"Entrée d'air & aubes directrices (IGV)", desc:"Le cône d'entrée et les aubes directrices guident l'air vers la soufflante ; leur calage variable limite le risque de pompage.", specs:["Débit d'air ≈ 110 kg/s à pleine puissance"]},
+  fan:{short:"Soufflante", name:"Soufflante – compresseur BP", desc:"Trois étages basse pression. Une partie de l'air contourne le cœur par le canal de dérivation.", specs:["3 étages","Taux de dilution ≈ 0,36","Arbre BP (N1)"]},
+  compressor:{short:"Compresseur HP", name:"Compresseur haute pression", desc:"Dix étages axiaux qui compriment l'air du cœur avant la combustion.", specs:["10 étages","Taux de compression global ≈ 32:1","Arbre HP (N2)"]},
+  combustor:{short:"Combustion", name:"Chambre de combustion annulaire", desc:"Le carburant est injecté et brûlé ; les gaz chauds partent vers la turbine HP.", specs:["Chambre annulaire","Sortie > 1 300 °C"]},
+  hpt:{short:"Turbine HP", name:"Turbine haute pression", desc:"Deux étages qui entraînent le compresseur HP ; aubes refroidies par de l'air prélevé.", specs:["2 étages","Arbre HP (N2)"]},
+  lpt:{short:"Turbine BP", name:"Turbine basse pression", desc:"Deux étages qui entraînent la soufflante via l'arbre BP.", specs:["2 étages","Arbre BP (N1)"]},
+  shafts:{short:"Arbres", name:"Arbres BP et HP", desc:"Deux arbres concentriques qui tournent indépendamment.", specs:["N1 ≈ 10 000 tr/min","N2 ≈ 14 000 tr/min"]},
+  ab:{short:"Post-combustion", name:"Post-combustion (réchauffe)", desc:"Du carburant est réinjecté après la turbine : la poussée augmente d'environ 60 %.", specs:["Accroche-flammes en V","≈ 79 kN → ≈ 129 kN"]},
+  nozzle:{short:"Tuyère", name:"Tuyère convergente-divergente", desc:"Des volets mobiles adaptent la section de sortie : fermés au régime militaire, ouverts en post-combustion.", specs:["Section variable","32 volets"]},
+  casing:{short:"Carter", name:"Carter externe & canal de dérivation", desc:"Structure externe qui forme le canal de dérivation de l'air froid.", specs:["Diamètre ≈ 1,18 m","Longueur ≈ 4,85 m"]},
+  gearbox:{short:"Accessoires", name:"Boîtier d'accessoires", desc:"Entraîné par l'arbre HP : pompes carburant, huile et hydraulique, alternateur, démarreur.", specs:["Arbre radial depuis le HP"]},
+};
+const ORDER = ['inlet','fan','compressor','combustor','hpt','lpt','shafts','ab','nozzle','casing','gearbox'];
+// Déplacements de la vue éclatée (repère glTF : X = axe moteur, Y = haut)
+const EXPLODE = { inlet:[-1.15,0], fan:[-0.72,0], compressor:[-0.3,0], combustor:[0,0], hpt:[0.3,0], lpt:[0.6,0],
+  shafts:[0,0], ab:[1.0,0], nozzle:[1.45,0], casing:[0,1.15], gearbox:[0,-0.25] };
+
+/* ------------------------------------------------------------ */
+/* Scène                                                         */
+/* ------------------------------------------------------------ */
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.xr.enabled = true;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const BG = new THREE.Color(0x0d1117); scene.background = BG;
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xdde8ff, 0x222222, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(2, 5, 3); scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.02, 100);
+const CAM_BASE = new THREE.Vector3(3.6, 2.4, 4.6);
+// En portrait (téléphone), on recule pour voir le moteur entier
+const camHome = () => CAM_BASE.clone().sub(new THREE.Vector3(0,1,0)).multiplyScalar(innerWidth < innerHeight ? 2.1 : 1).add(new THREE.Vector3(0,1,0));
+camera.position.copy(camHome());
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.0, 0); controls.enableDamping = true; controls.update();
+
+const floor = new THREE.GridHelper(14, 28, 0x2b3440, 0x1a2029); scene.add(floor);
+
+const holder = new THREE.Group(); scene.add(holder);
+{ // ombre de contact : ancre visuellement le moteur sur la surface en AR
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const g = cv.getContext('2d'), grd = g.createRadialGradient(64,64,4,64,64,64);
+  grd.addColorStop(0,'rgba(0,0,0,.6)'); grd.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle = grd; g.fillRect(0,0,128,128);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.9).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false }));
+  sh.position.y = 0.003; holder.add(sh);
+}
+
+/* ------------------------------------------------------------ */
+/* Chargement du modèle Blender                                  */
+/* ------------------------------------------------------------ */
+const parts = {}, rotors = { LP:[], HP:[] }, petals = [], flames = [], shellMats = [];
+let model = null, stand = null, hotMat = null, nozMat = null, mixer = null, demoAction = null;
+const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), X = new THREE.Vector3(1,0,0), Z = new THREE.Vector3(0,0,1);
+
+const loader = new GLTFLoader(); loader.setDRACOLoader(new DRACOLoader().setDecoderPath('lib/draco/'));
+// Fiches du projet (data/pieces.json) : nom, rôle et vidéo de chaque pièce
+const FICHES = fetch('data/pieces.json').then(r => r.json()).catch(() => null);
+loader.load('modeles/moteur_f16.glb', async gltf => {
+  model = gltf.scene; holder.add(model);
+  model.traverse(o => {
+    const ud = o.userData || {};
+    if (ud.component && INFO[ud.component]) parts[ud.component] = { key:ud.component, node:o, ...INFO[ud.component] };
+    if (ud.spool && rotors[ud.spool]) rotors[ud.spool].push(o);
+    if (/^tuyere_volet\d+$/.test(o.name)) petals.push(o);
+    if (ud.effet === 'flamme_pc') flames.push(o);
+    if (o.name === 'banc_support') stand = o;
+    if (o.isMesh){
+      const m = o.material;
+      if (/^F16_(carter|bride)$/.test(m.name) && !shellMats.includes(m)) shellMats.push(m);
+      if (/^F16_flamme/.test(m.name)){ m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.transparent = true; o.userData.noPick = true; }
+      if (m.name === 'F16_chaud') hotMat = m;
+      if (m.name === 'F16_tuyere') nozMat = m;
+    }
+  });
+  petals.sort((a,b) => a.name.localeCompare(b.name));
+  petals.forEach((p,i) => p.userData.th = i/petals.length * Math.PI*2);
+  if (gltf.animations.length){ mixer = new THREE.AnimationMixer(model); demoAction = mixer.clipAction(gltf.animations[0]); }
+  const d = await FICHES;
+  if (d) for (const p of d.pieces) for (const k in parts) if (parts[k].node.name === p.id) {
+    parts[k].name = p.num + ' · ' + p.name; parts[k].desc = p.role; parts[k].video = p.video;
+  }
+  buildChips();
+  $('load').style.width = '100%'; setTimeout(() => $('load').hidden = true, 400);
+}, e => { if (e.total) $('load').style.width = (e.loaded/e.total*100) + '%'; },
+   err => { $('startMsg').textContent = "Impossible de charger le modèle 3D du moteur."; console.error(err); });
+
+/* ------------------------------------------------------------ */
+/* Simulation                                                    */
+/* ------------------------------------------------------------ */
+const sim = { running:false, throttle:0, n1:0, n2:0, ab:0, thrust:0 };
+const state = { explode:false, explodeF:0, cut:'plein', sound:true, demo:false, ar:false, placing:false, scale:1,
+  selected:null, isolated:false, lpA:0, hpA:0 };
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const smooth = t => { t = clamp(t,0,1); return t*t*(3-2*t); };
+
+function updateSim(dt){
+  const dry = Math.min(sim.throttle/0.8, 1);
+  const tN2 = sim.running ? 0.62 + 0.38*dry : 0, tN1 = sim.running ? 0.24 + 0.76*dry : 0;
+  sim.n2 += (tN2 - sim.n2) * (1 - Math.exp(-dt*(sim.running ? 0.9 : 0.25)));
+  sim.n1 += (tN1 - sim.n1) * (1 - Math.exp(-dt*(sim.running ? 0.6 : 0.18)));
+  const tAB = (sim.running && sim.throttle > 0.81 && sim.n2 > 0.95) ? 0.35 + 0.65*(sim.throttle-0.81)/0.19 : 0;
+  sim.ab += (tAB - sim.ab) * (1 - Math.exp(-dt*(tAB > sim.ab ? 3 : 5)));
+  if (sim.ab < 0.002) sim.ab = 0;
+}
+// Démo : mêmes phases que l'animation Blender (16 s) pour le son et les jauges
+function demoState(t){
+  const f = t*30, seg = (a,b) => smooth((f-a)/(b-a));
+  const reg = seg(0,45) * (1 - seg(255,315)), pc = seg(120,165) * (1 - seg(225,255));
+  sim.n1 = reg; sim.n2 = reg > 0 ? 0.62*Math.min(1, reg*3) + 0.38*reg : 0; sim.ab = pc;
+}
+
+/* ------------------------------------------------------------ */
+/* Son du moteur (synthèse Web Audio)                            */
+/* ------------------------------------------------------------ */
+let audio = null;
+function initAudio(){
+  if (audio) { audio.ctx.resume(); return; }
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(), sr = ctx.sampleRate;
+  const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+  const noise = brown => {
+    const b = ctx.createBuffer(1, sr*2, sr), d = b.getChannelData(0); let last = 0;
+    for (let i=0; i<d.length; i++){ const w = Math.random()*2-1; if (brown){ last = (last + 0.02*w)/1.02; d[i] = last*3.5; } else d[i] = w; }
+    const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s;
+  };
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+  const rumble = ctx.createGain(); rumble.gain.value = 0; noise(true).connect(lp).connect(rumble).connect(master);
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
+  const roar = ctx.createGain(); roar.gain.value = 0; noise(false).connect(bp).connect(roar).connect(master);
+  const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.start();
+  const wf = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.Q.value = 6;
+  const whine = ctx.createGain(); whine.gain.value = 0; osc.connect(wf).connect(whine).connect(master);
+  audio = { ctx, master, lp, rumble, roar, osc, wf, whine };
+}
+const vTmp = new THREE.Vector3(), vCam = new THREE.Vector3();
+function updateAudio(){
+  if (!audio) return;
+  const t = audio.ctx.currentTime, k = 0.1;
+  let vol = state.sound ? 0.7 : 0;
+  if (state.ar && holder.visible){ // plus on s'approche, plus c'est fort
+    camera.getWorldPosition(vCam); holder.getWorldPosition(vTmp);
+    vol *= clamp(1.2 / Math.max(vCam.distanceTo(vTmp), 0.01), 0.2, 1);
+  }
+  audio.master.gain.setTargetAtTime(vol, t, 0.08);
+  audio.rumble.gain.setTargetAtTime(sim.n1*0.7 + sim.ab*0.5, t, k);
+  audio.lp.frequency.setTargetAtTime(150 + sim.n1*900, t, k);
+  audio.roar.gain.setTargetAtTime(sim.n1*0.08 + sim.ab*0.35, t, k);
+  audio.osc.frequency.setTargetAtTime(180 + sim.n2*2400, t, k);
+  audio.wf.frequency.setTargetAtTime(180 + sim.n2*2400, t, k);
+  audio.whine.gain.setTargetAtTime(sim.n2*sim.n2*0.05, t, k);
+}
+
+/* ------------------------------------------------------------ */
+/* Commandes                                                     */
+/* ------------------------------------------------------------ */
+function setThrottle(v){ sim.throttle = clamp(v,0,1); $('thr').value = Math.round(sim.throttle*100); refreshUI(); }
+function toggleRun(){ if (state.demo) toggleDemo(); initAudio(); sim.running = !sim.running; refreshUI(); }
+function toggleExplode(){ state.explode = !state.explode; refreshUI(); }
+function cycleCut(){
+  state.cut = { plein:'transparent', transparent:'masqué', 'masqué':'plein' }[state.cut];
+  for (const m of shellMats){
+    m.visible = state.cut !== 'masqué';
+    m.transparent = state.cut === 'transparent'; m.opacity = state.cut === 'transparent' ? 0.15 : 1;
+    m.depthWrite = state.cut === 'plein'; m.needsUpdate = true;
+  }
+  refreshUI();
+}
+function toggleSound(){ initAudio(); state.sound = !state.sound; refreshUI(); }
+function toggleDemo(){
+  if (!demoAction) return;
+  initAudio();
+  state.demo = !state.demo;
+  if (state.demo){ sim.running = false; state.explode = false; demoAction.reset().play(); }
+  else { demoAction.stop(); sim.n1 = sim.n2 = sim.ab = 0; }
+  refreshUI();
+}
+function select(key){
+  state.selected = key && parts[key] ? parts[key] : null;
+  const p = state.selected;
+  $('info').hidden = !p;
+  if (p){
+    $('iName').textContent = p.name; $('iDesc').textContent = p.desc;
+    $('iSpecs').innerHTML = p.specs.map(s => `<li>${s}</li>`).join('');
+    $('bVid').hidden = !p.video;
+  } else if (state.isolated) toggleIsolate();
+  layoutInfo(); refreshUI();
+}
+function toggleIsolate(){
+  state.isolated = !state.isolated && !!state.selected;
+  for (const k of ORDER) if (parts[k]) parts[k].node.visible = !state.isolated || parts[k] === state.selected;
+  if (stand) stand.visible = !state.isolated;
+  refreshUI();
+}
+function toggleScale(){ state.scale = state.scale === 1 ? 0.3 : 1; holder.scale.setScalar(state.scale); refreshUI(); }
+function startPlacing(){ if (!state.ar) return; state.placing = true; holder.visible = false; refreshUI(); }
+
+function buildChips(){
+  $('chips').innerHTML = '';
+  for (const k of ORDER){
+    if (!parts[k]) continue;
+    const b = document.createElement('button'); b.textContent = INFO[k].short; b.dataset.key = k;
+    b.onclick = () => select(state.selected?.key === k ? null : k);
+    $('chips').appendChild(b);
+  }
+}
+function layoutInfo(){ $('info').style.bottom = ($('panel').offsetHeight + 16) + 'px'; }
+
+$('thr').addEventListener('input', e => setThrottle(e.target.value/100));
+$('bRun').onclick = toggleRun; $('bExp').onclick = toggleExplode; $('bCut').onclick = cycleCut;
+$('bSnd').onclick = toggleSound; $('bDemo').onclick = toggleDemo; $('bScale').onclick = toggleScale;
+$('bPlace').onclick = startPlacing;
+$('bBack').onclick = () => { location.href = 'index.html'; };
+$('bVid').onclick = () => { if (state.selected?.video) window.open(state.selected.video, '_blank', 'noopener'); }; $('bIso').onclick = toggleIsolate; $('infoX').onclick = () => select(null);
+$('b3D').onclick = () => { $('start').hidden = true; };
+// Les touches sur l'interface ne doivent pas être prises pour des touches dans la scène AR
+$('ui').addEventListener('beforexrselect', e => e.preventDefault());
+
+function refreshUI(){
+  $('bRun').textContent = sim.running ? 'Arrêter' : 'Démarrer'; $('bRun').classList.toggle('on', sim.running);
+  $('thrV').textContent = Math.round(sim.throttle*100) + ' %' + (sim.throttle > 0.81 ? ' (PC)' : sim.throttle >= 0.79 ? ' (MIL)' : '');
+  $('bExp').classList.toggle('on', state.explode); $('bExp').disabled = state.demo;
+  $('bCut').textContent = 'Carter : ' + state.cut; $('bCut').classList.toggle('on', state.cut !== 'plein');
+  $('bSnd').classList.toggle('on', state.sound);
+  $('bDemo').hidden = !demoAction; $('bDemo').classList.toggle('on', state.demo); $('bDemo').textContent = state.demo ? 'Arrêter la démo' : 'Démo auto';
+  $('thr').disabled = state.demo;
+  $('bScale').textContent = state.scale === 1 ? 'Taille réelle' : 'Maquette';
+  $('bIso').textContent = state.isolated ? 'Tout afficher' : 'Isoler cette pièce';
+  $('hint').hidden = !state.placing;
+  for (const b of $('chips').children) b.classList.toggle('on', state.selected?.key === b.dataset.key);
+}
+
+/* ------------------------------------------------------------ */
+/* Sélection des pièces au toucher                               */
+/* ------------------------------------------------------------ */
+const raycaster = new THREE.Raycaster();
+const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xffd33d); selBox.visible = false; scene.add(selBox);
+function shown(o){ for (; o; o = o.parent) if (!o.visible) return false; return true; }
+function pick(){
+  if (!model) return null;
+  for (const h of raycaster.intersectObject(model, true)){
+    const o = h.object;
+    if (o.userData.noPick || !o.material.visible || !shown(o)) continue;
+    if (shellMats.includes(o.material) && state.cut !== 'plein') continue;
+    for (let p = o; p; p = p.parent) if (p.userData.component && parts[p.userData.component]) return p.userData.component;
+  }
+  return null;
+}
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || state.ar) return;
+  const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]); down = null;
+  if (moved > 6) return;
+  raycaster.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1), camera);
+  select(pick());
+});
+
+/* ------------------------------------------------------------ */
+/* Réalité augmentée (WebXR + hit-test + dom-overlay)            */
+/* ------------------------------------------------------------ */
+const reticle = new THREE.Group(); reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+reticle.add(new THREE.Mesh(new THREE.RingGeometry(0.07, 0.095, 40).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color:0xffd33d })));
+reticle.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(4.85*0.3, 1.0*0.3).rotateX(-Math.PI/2)),
+  new THREE.LineBasicMaterial({ color:0xffd33d, transparent:true, opacity:0.6 })));
+let hitSource = null;
+const tmpM = new THREE.Matrix4();
+const ctrl = renderer.xr.getController(0); scene.add(ctrl);
+ctrl.addEventListener('select', () => {
+  if (state.placing){
+    if (!reticle.visible) return;
+    const pos = new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
+    camera.getWorldPosition(vCam);
+    holder.position.copy(pos); holder.rotation.set(0, Math.atan2(vCam.x - pos.x, vCam.z - pos.z), 0);
+    holder.visible = true; state.placing = false; reticle.visible = false; refreshUI(); return;
+  }
+  tmpM.identity().extractRotation(ctrl.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+  raycaster.ray.direction.set(0,0,-1).applyMatrix4(tmpM);
+  const k = pick(); if (k) select(k);
+});
+
+async function startAR(){
+  initAudio();
+  try {
+    const session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures:['hit-test'], optionalFeatures:['dom-overlay'], domOverlay:{ root:$('ui') } });
+    renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(session);
+    hitSource = await session.requestHitTestSource({ space: await session.requestReferenceSpace('viewer') });
+    state.ar = true; document.body.classList.add('ar');
+    $('start').hidden = true; scene.background = null; floor.visible = false; controls.enabled = false;
+    state.scale = 0.3; holder.scale.setScalar(0.3); select(null); startPlacing();
+    session.addEventListener('end', () => {
+      hitSource = null; state.ar = false; state.placing = false; document.body.classList.remove('ar');
+      scene.background = BG; floor.visible = true; controls.enabled = true; reticle.visible = false;
+      holder.visible = true; holder.position.set(0,0,0); holder.rotation.set(0,0,0); state.scale = 1; holder.scale.setScalar(1);
+      camera.position.copy(camHome()); controls.update(); refreshUI();
+    });
+    refreshUI(); layoutInfo();
+  } catch (err) {
+    $('startMsg').innerHTML = "Le lancement de l'AR a échoué : " + err.message;
+  }
+}
+$('bAR').onclick = startAR;
+
+(async () => {
+  const msg = $('startMsg');
+  if (!window.isSecureContext){
+    msg.innerHTML = `Le navigateur bloque l'AR sur une adresse <b>http</b> non sécurisée.<br><br>
+      Dans Chrome (Android), ouvrez <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code>,
+      ajoutez <code>${location.origin}</code>, choisissez <b>Enabled</b> puis <b>Relaunch</b>.`;
+    return;
+  }
+  if (!navigator.xr){ msg.textContent = "Ce navigateur ne gère pas WebXR. Sur Android, utilisez Chrome. Sur iPhone/iPad, l'AR n'est pas encore possible dans le navigateur : utilisez la vue 3D."; return; }
+  const ok = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+  if (!ok){ msg.textContent = "La réalité augmentée n'est pas disponible sur cet appareil (Android : installez « Google Play Services for AR »). Vous pouvez utiliser la vue 3D."; return; }
+  msg.textContent = "Prêt : appuyez sur le bouton, puis visez le sol ou une table.";
+  $('bAR').disabled = false;
+})();
+
+/* ------------------------------------------------------------ */
+/* Boucle                                                        */
+/* ------------------------------------------------------------ */
+const clock = new THREE.Clock();
+let uiT = 0, time = 0;
+renderer.setAnimationLoop((_, frame) => {
+  const dt = Math.min(clock.getDelta(), 0.05); time += dt;
+
+  if (frame && hitSource && state.placing){
+    const res = frame.getHitTestResults(hitSource);
+    const pose = res.length && res[0].getPose(renderer.xr.getReferenceSpace());
+    reticle.visible = !!pose; if (pose) reticle.matrix.fromArray(pose.transform.matrix);
+  }
+
+  if (state.demo && mixer){ mixer.update(dt); demoState(demoAction.time); }
+  else updateSim(dt);
+  updateAudio();
+
+  if (model && !state.demo){
+    // Attelages BP/HP
+    state.lpA -= sim.n1*18*dt; state.hpA -= sim.n2*28*dt;
+    for (const r of rotors.LP) r.rotation.x = state.lpA;
+    for (const r of rotors.HP) r.rotation.x = state.hpA;
+    // Volets de tuyère : 0,15 rad fermés (MIL) → 0,02 rad ouverts (PC)
+    const dry = clamp((sim.n1 - 0.24)/0.76, 0, 1);
+    const ang = sim.n1 > 0.05 ? 0.06 + 0.09*dry - 0.13*sim.ab : 0.1;
+    for (const p of petals) p.quaternion.copy(qA.setFromAxisAngle(X, p.userData.th)).multiply(qB.setFromAxisAngle(Z, -ang));
+    // Flamme de post-combustion
+    const w = 1 + 0.05*Math.sin(time*37)*Math.sin(time*23);
+    for (const f of flames){ const big = f.name === 'flamme_pc' ? 1.2 : 1; f.scale.set(Math.max(sim.ab*w, 0.001), 0.001 + sim.ab*big, 0.001 + sim.ab*big); }
+    // Vue éclatée
+    state.explodeF += ((state.explode ? 1 : 0) - state.explodeF) * (1 - Math.exp(-dt*4));
+    const e = smooth(state.explodeF);
+    for (const k of ORDER) if (parts[k]) parts[k].node.position.set(EXPLODE[k][0]*e, EXPLODE[k][1]*e, 0);
+  }
+  if (hotMat) hotMat.emissive.setRGB(1, 0.25, 0.05).multiplyScalar(Math.pow(sim.n2, 6)*0.5 + sim.ab*0.3);
+  if (nozMat) nozMat.emissive.setRGB(1, 0.3, 0.05).multiplyScalar(sim.ab*0.15);
+
+  selBox.visible = !!state.selected && holder.visible;
+  if (selBox.visible) selBox.box.setFromObject(state.selected.node);
+
+  uiT += dt;
+  if (uiT > 0.1){
+    uiT = 0;
+    $('sN1').textContent = Math.round(sim.n1*100) + ' %'; $('sN2').textContent = Math.round(sim.n2*100) + ' %';
+    $('sT').textContent = Math.round(79*Math.pow(sim.n1, 2.6) + 50*sim.ab) + ' kN';
+    $('sAB').textContent = sim.ab > 0.02 ? Math.round(sim.ab*100) + ' %' : 'OFF';
+  }
+  if (!state.ar) controls.update();
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); layoutInfo();
+});
+refreshUI(); layoutInfo();
+</script>
+</body>
+</html>
