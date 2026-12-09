@@ -1745,11 +1745,11 @@
         this.t = clamp(this.t + (this.cible > this.t ? 1 : -1) * dt / R.dureeEclate, 0, 1);
         this.appliquerEclate(this.t);
         if (this.t === this.cible) {
-          if (this.etat !== 'inspect') this.etat = this.cible ? 'eclate' : 'monte';
+          if (this.etat === 'monte' || this.etat === 'eclate') this.etat = this.cible ? 'eclate' : 'monte';
           this.majUI();
           if (this.attente && this.t === 1) { const id = this.attente; this.attente = null; this.inspecter(id); }
         } else if (this.frame % 15 === 0) this.majUI();
-        if (this.etat !== 'inspect') this.etat = this.cible ? 'eclate' : 'monte';
+        if (this.etat === 'monte' || this.etat === 'eclate') this.etat = this.cible ? 'eclate' : 'monte';
       }
       // badges et étiquette face à la caméra
       const cam = this.el.camera, pc = new V3();

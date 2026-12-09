@@ -47,3 +47,27 @@ body.stereo #bandeau { display: none; }
 /* lien vers la page de réalité augmentée */
 .bouton-ra { flex: 1 1 180px; display: block; text-align: center; text-decoration: none; color: #111; background: #ff8c32;
   font: 700 16px Arial, sans-serif; padding: 14px 12px; border-radius: 12px; }
+
+/* mode classe (plusieurs utilisateurs) */
+#classe summary { font-weight: 700; color: #ffd27a; }
+.classe-aide { font-size: 14px; color: #b9c7d6; margin: 8px 0; }
+#classe label { display: block; font-size: 14px; margin: 6px 0; }
+#classe input { font: 16px Arial, sans-serif; padding: 9px 10px; border-radius: 8px; border: 1px solid #3a5878; background: #0d1622; color: #fff; }
+#classe-nom { width: 12em; margin-left: 6px; }
+#classe-code { width: 9em; letter-spacing: 0.2em; }
+.classe-ligne { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.classe-ligne button { font: 600 15px Arial, sans-serif; padding: 10px 12px; border-radius: 10px; border: 0; color: #fff; background: #5a3d9a; cursor: pointer; }
+#classe-rejoindre { background: #2e7d4f; }
+.classe-code-grand { font-size: 18px; margin: 8px 0; }
+.classe-code-grand b { font-size: 34px; letter-spacing: 0.15em; color: #ffd27a; margin-left: 6px; }
+#classe-prof-liste { font-size: 14px; }
+#classe-statut { font-size: 14px; color: #b9c7d6; min-height: 1em; }
+#classe-statut.ok { color: #7ee2a1; } #classe-statut.erreur { color: #ff8a80; }
+#classe-barre { position: fixed; left: 10px; top: 10px; z-index: 25; max-width: min(80vw, 360px); background: rgba(15,22,32,0.9);
+  color: #fff; border: 1px solid #5a3d9a; border-radius: 12px; padding: 8px 10px; font: 14px Arial, sans-serif; }
+#classe-titre { font-weight: 700; cursor: pointer; }
+#classe-liste { margin: 6px 0 0; padding-left: 18px; max-height: 40vh; overflow: auto; }
+#classe-barre button { margin: 6px 6px 0 0; font: 600 13px Arial, sans-serif; padding: 7px 10px; border-radius: 8px; border: 1px solid #3a5878; background: #1d2b3c; color: #fff; }
+#classe-barre button.on { background: #2e7d4f; border-color: #2e7d4f; }
+#classe-barre[hidden], #classe-liste[hidden], #classe-barre button[hidden] { display: none; }
+body.stereo #classe-barre { display: none; }

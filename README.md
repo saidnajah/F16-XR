@@ -97,3 +97,17 @@ puis ouvrir INDUCTA depuis l'icône.
   les trois sont gérés, mais le bon réglage dépend du modèle (à vérifier).
 - L'entrefer réel (≈ 0,4 mm dans le modèle) est invisible à l'échelle : il est montré sur un modèle simplifié, agrandi.
 - Les valeurs de la plaque signalétique sont celles du modèle 3D (moteur 4 kW typique), pas d'une plaque constructeur réelle.
+
+## Mode classe (plusieurs utilisateurs)
+
+Sur la page d'accueil, bloc « 👥 Classe » :
+
+- **professeur** : « Créer une classe » donne un code à 4 chiffres ;
+- **élèves** : entrer le code puis « Rejoindre » (ou ouvrir `…/F16-XR/?classe=1234`) ;
+- le moteur des élèves suit le professeur (ouverture, fiche, simulation, cycle thermo, taille réelle) ;
+  l'exercice, les pannes et le quiz restent individuels ;
+- le professeur voit la liste des élèves, ce que chacun regarde, et les mains levées (✋) ;
+- l'élève peut désactiver « Suivre le prof » pour explorer seul.
+
+Liaison directe entre navigateurs (WebRTC via PeerJS, `js/classe.js`) : le serveur public de PeerJS sert seulement
+à mettre les appareils en relation. Il faut Internet ; certains réseaux d'établissement bloquent WebRTC.
