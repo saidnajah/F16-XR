@@ -286,7 +286,9 @@
       if (this.data.exercice) defs.push(['exercice', 'Exercice : démonter']);
       if (this.data.pannes) defs.push(['panne', 'Pannes (boroscope)']);
       if (this.data.modele && /f16/.test(this.data.modele)) defs.push(['cycle', 'Cycle thermo']);
+      if (window.speechSynthesis) defs.push(['voix', 'Instructeur vocal : NON']);
       defs.push(['centre', 'Recentrer'], ['quitter', 'Quitter le casque']);
+      try { this.voix = localStorage.getItem('f16-voix') === '1'; } catch (e) { this.voix = false; }
       this.bPrincipaux = {};
       defs.forEach((d, i) => {
         const b = ajout(bouton(d[1], 0.26, 0.085, d[0], { fs: 58 }), this.rangee);
@@ -662,10 +664,10 @@
     },
     action(a) {
       if (!a) return;
-      if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
-      if (this.etat === 'exercice' && !/^ex-|^exc:|^centre$|^quitter$/.test(a)) return;
-      if (this.etat === 'panne' && !/^pa-|^pac:|^centre$|^quitter$/.test(a)) return;
-      if (this.etat === 'cycle' && !/^cy-|^centre$|^quitter$/.test(a)) return;
+      if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$|^voix$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
+      if (this.etat === 'exercice' && !/^ex-|^exc:|^centre$|^quitter$|^voix$/.test(a)) return;
+      if (this.etat === 'panne' && !/^pa-|^pac:|^centre$|^quitter$|^voix$/.test(a)) return;
+      if (this.etat === 'cycle' && !/^cy-|^centre$|^quitter$|^voix$/.test(a)) return;
       if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
       else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
@@ -692,6 +694,7 @@
       else if (a.startsWith('exc:')) this.choixExercice(a.slice(4));
       else if (a === 'panne') this.lancerPanne();
       else if (a === 'cycle') this.lancerCycle();
+      else if (a === 'voix') this.basculerVoix();
       else if (a === 'cy-prec') this.stationCycle(this.cycle.k - 1);
       else if (a === 'cy-suiv') this.stationCycle(this.cycle.k + 1);
       else if (a === 'cy-pc') { this.cycle.pc = !this.cycle.pc; this.stationCycle(this.cycle.k); }
@@ -894,6 +897,63 @@
       bloc('Contrôles qualité', F.controles);
       g.fillStyle = '#b03a2e'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
       g.fillText('Gamme indicative à but pédagogique — PROVISOIRE, à valider', W / 2, H - 28);
+    },
+
+    /* ---------------- instructeur vocal ---------------- */
+    basculerVoix() {
+      const sy = window.speechSynthesis; if (!sy) return;
+      this.voix = !this.voix;
+      try { localStorage.setItem('f16-voix', this.voix ? '1' : '0'); } catch (e) {}
+      sy.cancel(); this.dernierDit = null;
+      if (this.voix) { this.parler('Instructeur vocal activé. Je lis les explications à voix haute.', true); this.bandeau('🔊 Instructeur vocal activé', 2500, 'ok'); }
+      else this.bandeau('🔇 Instructeur vocal désactivé', 2500, '');
+      this.majUI();
+    },
+    // texte écrit → texte à dire (symboles et abréviations lus correctement)
+    pourVoix(t) {
+      return String(t)
+        .replace(/[◀▲▼▶✔✘🔎💡🔊🔇⚠«»]/g, ' ').replace(/\(\d+\/\d+\)/g, '')
+        .replace(/(\d+)\s*\/\s*(\d+)/g, '$1 sur $2')
+        .replace(/≈/g, 'environ ').replace(/°C/g, ' degrés').replace(/\bkN\b/g, 'kilonewtons')
+        .replace(/\bm\/s\b/g, 'mètres par seconde')
+        .replace(/\bHP\b/g, 'haute pression').replace(/\bBP\b/g, 'basse pression')
+        .replace(/\bIGV\b/g, 'aubes directrices').replace(/\bPC\b/g, 'post-combustion')
+        .replace(/·/g, ', ').replace(/\s+/g, ' ').trim();
+    },
+    parler(t, tout_de_suite) {
+      const sy = window.speechSynthesis; if (!sy || !this.voix) return;
+      clearTimeout(this.tVoix);
+      const dire = () => {
+        sy.cancel();
+        const u = new SpeechSynthesisUtterance(this.pourVoix(t));
+        u.lang = 'fr-FR'; u.rate = 1.0; u.pitch = 1.0;
+        const v = sy.getVoices().filter(x => /^fr/i.test(x.lang));
+        if (v.length) u.voice = v.find(x => /fr-FR/i.test(x.lang) && /Google|Amélie|Thomas|Denise|Julie/i.test(x.name)) || v.find(x => /fr-FR/i.test(x.lang)) || v[0];
+        sy.speak(u);
+      };
+      if (tout_de_suite) dire(); else this.tVoix = setTimeout(dire, 450);
+    },
+    majVoix(titre, txt) {
+      if (this.etat !== 'inspect') this.voixInsp = null;
+      if (!this.voix) return;
+      let cle = null, dire = null;
+      if (this.etat === 'inspect' && this.insp && this.quiz) {
+        const Z = this.quiz, P = this.pieces[Z.id], Q = P.quiz[Z.i];
+        if (Z.fini) { cle = 'qz-fin:' + Z.id + Z.score; dire = 'Score : ' + Z.score + ' sur ' + P.quiz.length + '.'; }
+        else if (Z.rep === null) { cle = 'qz:' + Z.id + Z.i; dire = 'Question ' + (Z.i + 1) + '. ' + Q.question + ' Réponses : ' + Z.perm.map(k => Q.choix[k]).join(' ; ') + '.'; }
+        else { const bon = Z.perm[Z.rep] === Q.bonne; cle = 'qr:' + Z.id + Z.i;
+          dire = (bon ? 'Bonne réponse. ' : 'Pas tout à fait. La bonne réponse est : ' + Q.choix[Q.bonne] + '. ') + Q.explication; }
+      } else if (this.etat === 'inspect' && this.insp) {
+        const P = this.pieces[this.insp.id];
+        if (this.voixInsp === P.id) return;          // fiche déjà lue (par ex. au retour du quiz)
+        this.voixInsp = P.id; cle = 'insp:' + P.id;
+        dire = P.name + '. ' + (P.role || '');
+      } else if (['simulation', 'exercice', 'panne', 'cycle'].includes(this.etat)) {
+        cle = this.etat + ':' + titre + '|' + txt;
+        dire = (titre !== this.voixTitre ? titre + '. ' : '') + txt;      // le titre n'est lu que s'il change
+        if (cle !== this.dernierDit) this.voixTitre = titre;
+      } else this.voixTitre = null;
+      if (cle && cle !== this.dernierDit) { this.dernierDit = cle; this.parler(dire); }
     },
 
     /* ---------------- cycle thermodynamique (Brayton) ---------------- */
@@ -1466,6 +1526,7 @@
       this.bPrincipaux.liste.userData.set('texte', this.listeOuverte ? 'Fermer la liste' : 'Liste des pièces');
       this.bPrincipaux.quitter.visible = st;
       if (this.bPrincipaux.regime) this.bPrincipaux.regime.userData.set('texte', ['Démarrer le moteur', 'Post-combustion', 'Arrêter le moteur'][this.regime]);
+      if (this.bPrincipaux.voix) { this.bPrincipaux.voix.userData.set('texte', 'Instructeur vocal : ' + (this.voix ? 'OUI' : 'NON')); this.bPrincipaux.voix.userData.set('accent', !!this.voix); }
       this.rangee.visible = !['inspect', 'simulation', 'exercice', 'panne', 'cycle'].includes(this.etat);
       this.rangeeC.visible = this.diagC.visible = this.ficheC.visible = this.etat === 'cycle';
       if (this.cycle) {
@@ -1549,6 +1610,7 @@
       else if (!ouvert) txt = 'Moteur monté. « Ouvrir le moteur » pour voir toutes ses pièces (' + choix + ').';
       else txt = 'Choisis une pièce ou un numéro : ' + choix + '. Petites pièces : « Liste des pièces ».';
       this.info.userData.redraw(titre, txt);
+      this.majVoix(titre, txt);
     },
 
     /* ---------------- vue éclatée ---------------- */
