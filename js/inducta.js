@@ -285,7 +285,7 @@
       if (this.rotors.length) defs.push(['regime', 'Démarrer le moteur'], ['simulation', 'Simulation']);
       if (this.data.exercice) defs.push(['exercice', 'Exercice : démonter']);
       if (this.data.pannes) defs.push(['panne', 'Pannes (boroscope)']);
-      if (this.data.modele && /f16/.test(this.data.modele)) defs.push(['cycle', 'Cycle thermo']);
+      if (this.data.modele && /f16/.test(this.data.modele)) defs.push(['cycle', 'Cycle thermo'], ['echelle', 'Taille réelle']);
       if (window.speechSynthesis) defs.push(['voix', 'Instructeur vocal : NON']);
       defs.push(['centre', 'Recentrer'], ['quitter', 'Quitter le casque']);
       try { this.voix = localStorage.getItem('f16-voix') === '1'; } catch (e) { this.voix = false; }
@@ -390,6 +390,15 @@
         const b = ajout(bouton('', 0.4, 0.12, 'exc:', { fs: 66 }), this.choixE);
         b.position.set((i - 1) * 0.42, 0, 0); return b;
       });
+      // ---- taille réelle ----
+      this.rangeeT = new THREE.Group(); this.rangeeT.position.set(0, 0.95, -1.0); this.rangeeT.rotation.x = -0.42; this.rangeeT.visible = false; sc.add(this.rangeeT);
+      this.bEch = {};
+      [['ech-cotes', 'Cotes : OUI'], ['ech-fin', 'Revenir à la maquette']].forEach((d, i) => {
+        const b = ajout(bouton(d[1], 0.3, 0.085, d[0], { fs: 58, couleur: d[0] === 'ech-fin' ? 'rgba(90,30,30,0.92)' : undefined }), this.rangeeT);
+        b.position.set((i - 0.5) * 0.32, 0, 0); this.bEch[d[0]] = b;
+      });
+      this.compar = panneau(0.5, 0.56, 900, (g, W, H) => this.dessinerCompar(g, W, H));
+      this.compar.position.set(1.2, 1.7, -1.35); this.compar.rotation.y = -0.6; this.compar.visible = false; sc.add(this.compar);
       // ---- cycle thermodynamique ----
       this.rangeeC = new THREE.Group(); this.rangeeC.position.set(0, 0.95, -1.0); this.rangeeC.rotation.x = -0.42; this.rangeeC.visible = false; sc.add(this.rangeeC);
       this.bCycle = {};
@@ -667,6 +676,7 @@
       if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$|^voix$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
       if (this.etat === 'exercice' && !/^ex-|^exc:|^centre$|^quitter$|^voix$/.test(a)) return;
       if (this.etat === 'panne' && !/^pa-|^pac:|^centre$|^quitter$|^voix$/.test(a)) return;
+      if (this.etat === 'echelle' && !/^ech-|^centre$|^quitter$|^voix$/.test(a)) return;
       if (this.etat === 'cycle' && !/^cy-|^centre$|^quitter$|^voix$/.test(a)) return;
       if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
@@ -695,6 +705,9 @@
       else if (a === 'panne') this.lancerPanne();
       else if (a === 'cycle') this.lancerCycle();
       else if (a === 'voix') this.basculerVoix();
+      else if (a === 'echelle') this.lancerEchelle();
+      else if (a === 'ech-cotes') { this.ech.cotes = !this.ech.cotes; this.ech.mesures.visible = this.ech.cotes; this.majUI(); }
+      else if (a === 'ech-fin') this.finEchelle();
       else if (a === 'cy-prec') this.stationCycle(this.cycle.k - 1);
       else if (a === 'cy-suiv') this.stationCycle(this.cycle.k + 1);
       else if (a === 'cy-pc') { this.cycle.pc = !this.cycle.pc; this.stationCycle(this.cycle.k); }
@@ -899,6 +912,100 @@
       g.fillText('Gamme indicative à but pédagogique — PROVISOIRE, à valider', W / 2, H - 28);
     },
 
+    /* ---------------- taille réelle ---------------- */
+    lancerEchelle() {
+      if (this.etat === 'inspect') this.fermerInspection(true);
+      this.listeOuverte = false; this.setSurvol(null);
+      this.cible = 0; this.t = 0; this.appliquerEclate(0);
+      const o = this.ent.object3D, sc = this.el.object3D;
+      const E = this.ech = { pos: o.position.clone(), sca: o.scale.clone(), cache: [], cotes: true };
+      // on libère la place : établi, objets posés dessus et servante cachés
+      const at = document.querySelector('#atelier'), atm = at && at.getObject3D('mesh');
+      if (atm) atm.traverse(n => {
+        if (n !== atm && n.visible && /^(etabli|bac|bidon|boite_vis|rouleau|servante|tiroir|poignee|roulette|caisse_outils)/.test(n.name)) { n.visible = false; E.cache.push(n); }
+      });
+      // moteur à l'échelle 1, posé au sol, contre le mur du fond
+      o.scale.set(1, 1, 1); o.position.set(0, 0, -2.5); o.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      this.racine.traverse(m => { if (m.isMesh && m.visible && m.name && !m.userData.badge && !/flamme/.test(m.name) && !(m.material && /flamme/i.test(m.material.name))) box.expandByObject(m); });
+      const c = box.getCenter(new V3());
+      o.position.set(o.position.x - c.x, o.position.y - box.min.y, o.position.z - 2.5 - c.z + 0.02); o.updateMatrixWorld(true);
+      box.translate(new V3(-c.x, -box.min.y, -2.5 - c.z + 0.02));
+      const car = this.groupes.F10 ? new THREE.Box3().setFromObject(this.groupes.F10.obj) : box;
+      // silhouette humaine 1,75 m, à gauche du moteur
+      const mat = new THREE.MeshStandardMaterial({ color: 0x3d6fb6, roughness: 0.7 }), peau = new THREE.MeshStandardMaterial({ color: 0xd9a877, roughness: 0.8 });
+      const h = new THREE.Group(), cap = (r, l, x, y, m) => { const k = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 12), m || mat); k.position.set(x, y, 0); h.add(k); return k; };
+      cap(0.065, 0.72, -0.1, 0.43); cap(0.065, 0.72, 0.1, 0.43);              // jambes (0 → 0,86 m)
+      cap(0.17, 0.42, 0, 1.17);                                                 // tronc (0,83 → 1,5 m)
+      cap(0.05, 0.56, -0.25, 1.12); cap(0.05, 0.56, 0.25, 1.12);              // bras
+      cap(0.055, 0.06, 0, 1.52, peau);                                          // cou
+      const tete = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), peau); tete.position.set(0, 1.64, 0); tete.scale.set(1, 1.08, 1); h.add(tete);
+      h.position.set(box.min.x - 0.75, 0, c.z - c.z + -2.5); sc.add(h); E.humain = h;
+      // cotes : longueur, diamètre, taille de la personne
+      const M = E.mesures = new THREE.Group(); sc.add(M);
+      const lm = new THREE.LineBasicMaterial({ color: 0xf2b632, depthTest: false });
+      const ligne = (a, b, tick) => {
+        const pts = [a, b]; const d = tick || new V3(0, 0.06, 0);
+        pts.push(a.clone().add(d), a.clone().sub(d), b.clone().add(d), b.clone().sub(d));
+        const g = new THREE.BufferGeometry().setFromPoints([pts[0], pts[1], pts[2], pts[3], pts[4], pts[5]]);
+        const l = new THREE.LineSegments(g, lm); l.renderOrder = 11; M.add(l);
+      };
+      const etiquette = (txt, pos) => {
+        const e = panneau(0.95, 0.19, 900, (g, W, H) => {
+          rr(g, 3, 3, W - 6, H - 6, H * 0.3); g.fillStyle = 'rgba(12,22,40,0.92)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#f2b632'; g.stroke();
+          g.fillStyle = '#fff'; g.font = 'bold 60px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, H / 2 + 2);
+        });
+        e.userData.redraw(); e.position.copy(pos); e.material.depthTest = false; e.renderOrder = 12; M.add(e); return e;
+      };
+      const zf = box.max.z + 0.05, yh = box.max.y + 0.18;
+      ligne(new V3(box.min.x, yh, zf), new V3(box.max.x, yh, zf));
+      E.eL = etiquette('Longueur ≈ 4,85 m', new V3(0, yh + 0.2, zf));
+      const xd = box.min.x - 0.12;
+      ligne(new V3(xd, car.min.y, zf), new V3(xd, car.max.y, zf), new V3(0.06, 0, 0));
+      E.eD = etiquette('Diamètre ≈ 1,18 m', new V3(xd + 0.35, car.min.y - 0.22, zf + 0.1));
+      const xh = h.position.x - 0.35;
+      ligne(new V3(xh, 0, -2.5), new V3(xh, 1.75, -2.5), new V3(0.06, 0, 0));
+      E.eH = etiquette('Personne : 1,75 m', new V3(h.position.x, 2.05, -2.5));
+      E.lab = [E.eL, E.eD, E.eH];
+      // on recule de 2 m pour voir le moteur en entier ; les panneaux reculent avec nous
+      const RECUL = 2.0, rig = document.querySelector('#rig').object3D;
+      E.recul = [rig, this.info, this.rangeeT, this.compar].map(x => ({ x, z: x.position.z }));
+      E.recul.forEach(r => (r.x.position.z += RECUL));
+      this.etat = 'echelle'; this.regime = 0;
+      this.compar.userData.redraw(); this.majUI();
+      this.bandeau('Taille réelle : le moteur mesure 4,85 m. Tourne la tête pour le voir en entier.', 5000, 'ok');
+    },
+    finEchelle() {
+      const E = this.ech; if (!E) return;
+      const o = this.ent.object3D; o.position.copy(E.pos); o.scale.copy(E.sca);
+      E.recul.forEach(r => (r.x.position.z = r.z));
+      E.cache.forEach(n => (n.visible = true));
+      const sc = this.el.object3D; sc.remove(E.humain); sc.remove(E.mesures);
+      [E.humain, E.mesures].forEach(g => g.traverse(m => { if (m.geometry) m.geometry.dispose(); }));
+      this.ech = null; this.etat = 'monte';
+      const b = document.getElementById('bandeau'); if (b) b.hidden = true;
+      this.majUI();
+    },
+    dessinerCompar(g, W, H) {
+      rr(g, 4, 4, W - 8, H - 8, 30); g.fillStyle = 'rgba(12,22,40,0.94)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#f2b632'; g.stroke();
+      g.fillStyle = '#f2b632'; g.font = 'bold 46px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Pour comparer', W / 2, 60);
+      const L = [
+        ['Longueur', '4,85 m', 'presque une voiture (4,5 m)'],
+        ['Diamètre', '1,18 m', "à la hauteur de la poitrine d'un adulte"],
+        ['Masse', '1 740 kg', 'une voiture familiale (≈ 1,5 t)'],
+        ['Poussée max.', '129 kN', 'de quoi soulever ≈ 13 tonnes'],
+        ["Air aspiré", '≈ 110 kg/s', "l'air d'une salle de classe en ≈ 2 s"],
+        ['Avion', 'F-16', '1 seul moteur pour un avion de 12 t'],
+      ];
+      g.textBaseline = 'alphabetic';
+      L.forEach((l, i) => {
+        const y = 150 + i * 152;
+        g.textAlign = 'left'; g.fillStyle = '#cfe2ff'; g.font = '36px Arial'; g.fillText(l[0], 40, y);
+        g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = 'bold 44px Arial'; g.fillText(l[1], W - 40, y);
+        g.textAlign = 'left'; g.fillStyle = '#9fb3c8'; g.font = 'italic 31px Arial'; g.fillText('→ ' + l[2], 40, y + 48);
+      });
+    },
+
     /* ---------------- instructeur vocal ---------------- */
     basculerVoix() {
       const sy = window.speechSynthesis; if (!sy) return;
@@ -948,7 +1055,7 @@
         if (this.voixInsp === P.id) return;          // fiche déjà lue (par ex. au retour du quiz)
         this.voixInsp = P.id; cle = 'insp:' + P.id;
         dire = P.name + '. ' + (P.role || '');
-      } else if (['simulation', 'exercice', 'panne', 'cycle'].includes(this.etat)) {
+      } else if (['simulation', 'exercice', 'panne', 'cycle', 'echelle'].includes(this.etat)) {
         cle = this.etat + ':' + titre + '|' + txt;
         dire = (titre !== this.voixTitre ? titre + '. ' : '') + txt;      // le titre n'est lu que s'il change
         if (cle !== this.dernierDit) this.voixTitre = titre;
@@ -1527,7 +1634,9 @@
       this.bPrincipaux.quitter.visible = st;
       if (this.bPrincipaux.regime) this.bPrincipaux.regime.userData.set('texte', ['Démarrer le moteur', 'Post-combustion', 'Arrêter le moteur'][this.regime]);
       if (this.bPrincipaux.voix) { this.bPrincipaux.voix.userData.set('texte', 'Instructeur vocal : ' + (this.voix ? 'OUI' : 'NON')); this.bPrincipaux.voix.userData.set('accent', !!this.voix); }
-      this.rangee.visible = !['inspect', 'simulation', 'exercice', 'panne', 'cycle'].includes(this.etat);
+      this.rangee.visible = !['inspect', 'simulation', 'exercice', 'panne', 'cycle', 'echelle'].includes(this.etat);
+      this.rangeeT.visible = this.compar.visible = this.etat === 'echelle';
+      if (this.ech) this.bEch['ech-cotes'].userData.set('texte', 'Cotes : ' + (this.ech.cotes ? 'OUI' : 'NON'));
       this.rangeeC.visible = this.diagC.visible = this.ficheC.visible = this.etat === 'cycle';
       if (this.cycle) {
         this.bCycle['cy-pc'].userData.set('texte', 'Post-comb. : ' + (this.cycle.pc ? 'OUI' : 'NON'));
@@ -1586,6 +1695,9 @@
         const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;
         txt = this.grand ? 'Dessin agrandi. « Réduire le dessin » pour revenir.' :
           '◀ ▲ ▼ ▶ tourner · − + zoom · « Retour » remet la pièce à sa place.';
+      } else if (this.etat === 'echelle' && this.ech) {
+        titre = 'Le moteur en taille réelle';
+        txt = '4,85 m de long, 1,18 m de diamètre, 1 740 kg. Compare-le à une personne de 1,75 m (à gauche). Tourne la tête pour tout voir.';
       } else if (this.etat === 'cycle' && this.cycle) {
         const S = STATIONS[this.cycle.k];
         titre = 'Cycle thermo · station ' + S.n + ' (' + (this.cycle.k + 1) + '/' + STATIONS.length + ') : ' + S.nom;
@@ -1651,6 +1763,7 @@
       if (this.sim) this.majSim(dt);
       if (this.attenteEx && this.t === 0 && this.cible === 0) this.demarrerExercice();
       if (this.ex) this.majExercice(dt);
+      if (this.ech && this.el.camera) { const pc = new V3(); this.el.camera.getWorldPosition(pc); this.ech.lab.forEach(e => e.lookAt(pc)); }
       if (this.cycle) {
         const C = this.cycle; C.t += dt;
         const on = Math.floor(C.t * 2.5) % 2 === 0, gr = this.groupes[STATIONS[C.k].id];
