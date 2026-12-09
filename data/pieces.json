@@ -49,7 +49,39 @@
     "moyens": "Centre d'usinage 5 axes, grenailleuse, banc de réglage angulaire.",
     "tolerances": "Profil d'aube ± 0,05 mm · calage ± 0,25° · Ra 0,8 µm.",
     "controles": "Machine à mesurer tridimensionnelle (MMT), ressuage, contrôle des angles."
-   }
+   },
+   "quiz": [
+    {
+     "question": "À quoi servent les aubes directrices à calage variable ?",
+     "choix": [
+      "À orienter l'air vers la soufflante et éviter le pompage",
+      "À injecter le carburant",
+      "À refroidir la tuyère"
+     ],
+     "bonne": 0,
+     "explication": "Elles donnent à l'air le bon angle d'arrivée, surtout à bas régime."
+    },
+    {
+     "question": "Quel danger surveille-t-on à l'entrée d'air avant chaque vol ?",
+     "choix": [
+      "Les corps étrangers aspirés (FOD)",
+      "La rouille de la tuyère",
+      "Le niveau d'huile du train"
+     ],
+     "bonne": 0,
+     "explication": "Un caillou ou un outil aspiré peut détruire les aubes."
+    },
+    {
+     "question": "Qui commande l'orientation des aubes directrices ?",
+     "choix": [
+      "Le pilote, avec un levier",
+      "Le régulateur numérique du moteur (DEEC)",
+      "La pression du carburant seule"
+     ],
+     "bonne": 1,
+     "explication": "Le régulateur ajuste le calage en continu selon le régime."
+    }
+   ]
   },
   {
    "id": "F02",
@@ -88,7 +120,39 @@
     "moyens": "Presse de forge isotherme, four sous vide, centre 5 axes, équilibreuse.",
     "tolerances": "Profil ± 0,05 mm · bord d'attaque Ra ≤ 0,4 µm · balourd résiduel minimal.",
     "controles": "Ultrasons des disques, ressuage fluorescent, MMT, mesure des fréquences propres."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Combien d'étages compte la soufflante de ce moteur ?",
+     "choix": [
+      "1",
+      "3",
+      "10"
+     ],
+     "bonne": 1,
+     "explication": "La soufflante du F100 a 3 étages."
+    },
+    {
+     "question": "Que devient l'air qui ne passe pas dans le cœur ?",
+     "choix": [
+      "Il contourne le cœur par le canal de dérivation",
+      "Il ressort par l'entrée d'air",
+      "Il est brûlé dans la chambre"
+     ],
+     "bonne": 0,
+     "explication": "C'est le flux froid : environ 0,36 kg pour 1 kg dans le cœur."
+    },
+    {
+     "question": "Quelle turbine entraîne la soufflante ?",
+     "choix": [
+      "La turbine haute pression",
+      "La turbine basse pression",
+      "Le boîtier d'accessoires"
+     ],
+     "bonne": 1,
+     "explication": "La turbine BP entraîne la soufflante par l'arbre BP."
+    }
+   ]
   },
   {
    "id": "F03",
@@ -127,7 +191,39 @@
     "moyens": "Brocheuse, soudeuse par friction inertielle, cabine de projection plasma, équilibreuse.",
     "tolerances": "Jeu en bout d'aube 0,2 à 0,5 mm · alvéoles ± 0,03 mm.",
     "controles": "Ultrasons, radiographie des soudures, ressuage, boroscope après montage."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Quel est environ le rapport de pression global ?",
+     "choix": [
+      "3:1",
+      "32:1",
+      "320:1"
+     ],
+     "bonne": 1,
+     "explication": "L'air sort environ 32 fois plus comprimé qu'à l'entrée."
+    },
+    {
+     "question": "Pourquoi les derniers étages sont-ils en superalliage de nickel ?",
+     "choix": [
+      "Parce qu'ils sont plus légers",
+      "Parce que l'air y est très chaud après compression",
+      "Parce qu'ils sont moins chers"
+     ],
+     "bonne": 1,
+     "explication": "La compression chauffe l'air : le titane ne tiendrait plus."
+    },
+    {
+     "question": "Quelle turbine fait tourner le compresseur HP ?",
+     "choix": [
+      "La turbine HP, par l'arbre HP",
+      "La turbine BP",
+      "Le démarreur, en permanence"
+     ],
+     "bonne": 0,
+     "explication": "Le compresseur HP et la turbine HP forment le corps HP."
+    }
+   ]
   },
   {
    "id": "F04",
@@ -166,7 +262,39 @@
     "moyens": "Rouleuse, poste de soudage TIG/laser, laser de perçage, cabine plasma, banc d'écoulement.",
     "tolerances": "Trous Ø 0,4 à 0,8 mm ± 0,05 · barrière thermique 0,25 à 0,4 mm.",
     "controles": "Radiographie des soudures, débit et cône de pulvérisation, épaisseur du revêtement."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Que se passe-t-il dans la chambre de combustion ?",
+     "choix": [
+      "Le carburant brûle avec l'air comprimé",
+      "L'air est comprimé",
+      "Les gaz sont accélérés vers l'arrière"
+     ],
+     "bonne": 0,
+     "explication": "C'est l'apport de chaleur du cycle."
+    },
+    {
+     "question": "Quelle est la température des gaz en sortie de chambre ?",
+     "choix": [
+      "Environ 300 °C",
+      "Plus de 1 300 °C",
+      "Environ 5 000 °C"
+     ],
+     "bonne": 1,
+     "explication": "Plus de 1 300 °C : d'où les barrières thermiques."
+    },
+    {
+     "question": "À quoi servent les milliers de petits trous dans les parois ?",
+     "choix": [
+      "À alléger la pièce",
+      "À créer un film d'air qui refroidit la paroi",
+      "À injecter le carburant"
+     ],
+     "bonne": 1,
+     "explication": "Le film d'air protège le métal des flammes."
+    }
+   ]
   },
   {
    "id": "F05",
@@ -206,7 +334,39 @@
     "moyens": "Four de coulée sous vide (Bridgman), HIP, électroérosion, rectifieuse, EB-PVD.",
     "tolerances": "Pied d'aube ± 0,01 mm · orientation cristalline < 15°.",
     "controles": "Orientation du cristal aux rayons X (Laue), radiographie, débit d'air de refroidissement."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Que fait la turbine HP ?",
+     "choix": [
+      "Elle entraîne le compresseur HP",
+      "Elle entraîne la soufflante",
+      "Elle produit l'électricité de l'avion"
+     ],
+     "bonne": 0,
+     "explication": "Elle récupère l'énergie des gaz chauds pour le corps HP."
+    },
+    {
+     "question": "Pourquoi les aubes sont-elles monocristallines ?",
+     "choix": [
+      "Pour résister au fluage à très haute température",
+      "Pour être transparentes",
+      "Pour coûter moins cher"
+     ],
+     "bonne": 0,
+     "explication": "Sans joints de grains, le métal se déforme beaucoup moins à chaud."
+    },
+    {
+     "question": "Comment fabrique-t-on ces aubes ?",
+     "choix": [
+      "Par fonderie à la cire perdue",
+      "Par soudage de tôles",
+      "Par découpe dans une tôle d'acier"
+     ],
+     "bonne": 0,
+     "explication": "Coulée sous vide avec solidification dirigée."
+    }
+   ]
   },
   {
    "id": "F06",
@@ -245,7 +405,39 @@
     "moyens": "Four de coulée sous vide, rectifieuse, tour vertical CN, four d'aluminisation, équilibreuse.",
     "tolerances": "Pied d'aube ± 0,015 mm · jeux en bout d'aube réglés au montage.",
     "controles": "Radiographie, ressuage, MMT, équilibrage."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Que fait la turbine BP ?",
+     "choix": [
+      "Elle entraîne la soufflante par l'arbre BP",
+      "Elle comprime l'air du cœur",
+      "Elle injecte le carburant"
+     ],
+     "bonne": 0,
+     "explication": "Elle forme le corps BP avec la soufflante."
+    },
+    {
+     "question": "Où se trouve-t-elle ?",
+     "choix": [
+      "Juste après la turbine HP",
+      "Devant la soufflante",
+      "Dans le boîtier d'accessoires"
+     ],
+     "bonne": 0,
+     "explication": "Les gaz traversent la turbine HP puis la turbine BP."
+    },
+    {
+     "question": "Combien d'étages a-t-elle dans ce modèle ?",
+     "choix": [
+      "2",
+      "10",
+      "22"
+     ],
+     "bonne": 0,
+     "explication": "2 étages, comme la turbine HP."
+    }
+   ]
   },
   {
    "id": "F07",
@@ -284,7 +476,39 @@
     "moyens": "Tour CN, rectifieuse cylindrique, machine à tailler, équilibreuse haute vitesse.",
     "tolerances": "Portées de roulement IT5 · circularité < 5 µm · Ra 0,2 µm.",
     "controles": "Magnétoscopie, ultrasons, dureté, mesure du faux-rond."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Pourquoi deux arbres l'un dans l'autre ?",
+     "choix": [
+      "Pour que les corps BP et HP tournent à des vitesses différentes",
+      "Pour rendre le moteur plus lourd",
+      "Pour remplacer les roulements"
+     ],
+     "bonne": 0,
+     "explication": "Chaque corps tourne à sa meilleure vitesse."
+    },
+    {
+     "question": "Que mesurent N1 et N2 ?",
+     "choix": [
+      "Les vitesses de rotation des corps BP et HP",
+      "Les températures",
+      "Les pressions d'huile"
+     ],
+     "bonne": 0,
+     "explication": "N1 = corps BP, N2 = corps HP."
+    },
+    {
+     "question": "Comment surveille-t-on l'usure des roulements ?",
+     "choix": [
+      "Par analyse de l'huile (particules d'usure)",
+      "Par la couleur de la peinture",
+      "En pesant le moteur"
+     ],
+     "bonne": 0,
+     "explication": "Des particules métalliques dans l'huile signalent une usure."
+    }
+   ]
   },
   {
    "id": "F08",
@@ -323,7 +547,39 @@
     "moyens": "Presse, laser, soudage TIG robotisé, four sous vide.",
     "tolerances": "Concentricité 0,5 mm · trous ± 0,1 mm.",
     "controles": "Ressuage, radiographie, essais d'étanchéité et de débit des rampes."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Que fait la post-combustion ?",
+     "choix": [
+      "Elle brûle du carburant en plus après la turbine",
+      "Elle refroidit le moteur",
+      "Elle démarre le moteur"
+     ],
+     "bonne": 0,
+     "explication": "Seconde combustion pour augmenter la poussée."
+    },
+    {
+     "question": "Quelle est la poussée avec post-combustion ?",
+     "choix": [
+      "Environ 79 kN",
+      "Environ 129 kN",
+      "Environ 500 kN"
+     ],
+     "bonne": 1,
+     "explication": "≈ 129 kN, contre ≈ 79 kN à sec."
+    },
+    {
+     "question": "Quel est son principal inconvénient ?",
+     "choix": [
+      "Une très forte consommation de carburant",
+      "Elle réduit la poussée",
+      "Elle arrête la soufflante"
+     ],
+     "bonne": 0,
+     "explication": "On ne l'utilise que pour décoller ou accélérer fort."
+    }
+   ]
   },
   {
    "id": "F09",
@@ -362,7 +618,39 @@
     "moyens": "Presse de formage à chaud, centre d'usinage, banc hydraulique.",
     "tolerances": "Section de sortie ± 1 % · jeu des charnières contrôlé.",
     "controles": "Contrôle visuel (brûlures), mesure de section, essai hydraulique des vérins."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Pourquoi la section de sortie est-elle variable ?",
+     "choix": [
+      "Pour l'adapter au régime : fermée à sec, ouverte en post-combustion",
+      "Pour changer de direction en vol",
+      "Pour laisser entrer l'air"
+     ],
+     "bonne": 0,
+     "explication": "Les volets adaptent la sortie au débit des gaz."
+    },
+    {
+     "question": "Quel principe produit la poussée ?",
+     "choix": [
+      "L'action-réaction : les gaz poussés vers l'arrière poussent l'avion vers l'avant",
+      "La portance des volets",
+      "L'aspiration de l'air"
+     ],
+     "bonne": 0,
+     "explication": "C'est la 3e loi de Newton."
+    },
+    {
+     "question": "Qu'est-ce qui actionne les volets ?",
+     "choix": [
+      "Des vérins sur un anneau de commande",
+      "Le vent relatif",
+      "Le pilote, à la main"
+     ],
+     "bonne": 0,
+     "explication": "Le régulateur commande les vérins."
+    }
+   ]
   },
   {
    "id": "F10",
@@ -401,7 +689,39 @@
     "moyens": "Laminoir circulaire, tour vertical CN, soudage par faisceau d'électrons, MMT.",
     "tolerances": "Planéité des brides 0,05 mm · alésages IT7.",
     "controles": "Radiographie des soudures, ultrasons, MMT."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Que forme le carter externe autour du cœur ?",
+     "choix": [
+      "Le canal de dérivation de l'air froid",
+      "La chambre de combustion",
+      "La tuyère"
+     ],
+     "bonne": 0,
+     "explication": "L'air froid de la soufflante y circule."
+    },
+    {
+     "question": "Pourquoi une conception modulaire ?",
+     "choix": [
+      "Pour remplacer un module sans démonter tout le moteur",
+      "Pour décorer le moteur",
+      "Pour réduire la poussée"
+     ],
+     "bonne": 0,
+     "explication": "La maintenance est plus rapide en atelier."
+    },
+    {
+     "question": "Quel est le matériau principal du carter froid ?",
+     "choix": [
+      "Alliage de titane",
+      "Plomb",
+      "Caoutchouc"
+     ],
+     "bonne": 0,
+     "explication": "Léger et résistant."
+    }
+   ]
   },
   {
    "id": "F11",
@@ -440,7 +760,39 @@
     "moyens": "Fonderie, centre d'usinage horizontal, tailleuse, four de cémentation, rectifieuse de dentures, banc de rodage.",
     "tolerances": "Dentures classe ISO 4 à 5 · entraxes ± 0,01 mm.",
     "controles": "Ressuage du carter, dureté de la couche cémentée, analyse vibratoire au banc."
-   }
+   },
+   "quiz": [
+    {
+     "question": "Que fait tourner le boîtier d'accessoires ?",
+     "choix": [
+      "Les pompes carburant et huile, le générateur",
+      "La soufflante",
+      "La tuyère"
+     ],
+     "bonne": 0,
+     "explication": "Ce sont les équipements dont le moteur a besoin."
+    },
+    {
+     "question": "Par quoi est-il entraîné ?",
+     "choix": [
+      "Par l'arbre HP, via un arbre radial",
+      "Par la turbine BP directement",
+      "Par un moteur électrique"
+     ],
+     "bonne": 0,
+     "explication": "Un renvoi d'angle prend le mouvement sur l'arbre HP."
+    },
+    {
+     "question": "Quel rôle joue-t-il au démarrage ?",
+     "choix": [
+      "Il transmet le mouvement du démarreur pour lancer le moteur",
+      "Il allume la post-combustion",
+      "Il ouvre la tuyère"
+     ],
+     "bonne": 0,
+     "explication": "Le démarreur fait tourner le corps HP par le boîtier."
+    }
+   ]
   }
  ],
  "moteurIndustriel": {

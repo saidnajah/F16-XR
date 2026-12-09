@@ -67,7 +67,7 @@
     const m = panneau(w, h, Math.round(560 * w / 0.26), function (g, W, H) {
       const r = H * 0.28;
       rr(g, 4, 4, W - 8, H - 8, r);
-      g.fillStyle = etat.desact ? 'rgba(60,66,74,0.85)' : (etat.survol ? (o.couleurSurvol || '#2f7fd0') : (etat.accent ? '#c26f00' : (o.couleur || 'rgba(16,38,66,0.92)')));
+      g.fillStyle = etat.desact ? 'rgba(60,66,74,0.85)' : (etat.survol ? (o.couleurSurvol || '#2f7fd0') : (etat.teinte ? etat.teinte : etat.accent ? '#c26f00' : (o.couleur || 'rgba(16,38,66,0.92)')));
       g.fill();
       g.lineWidth = etat.survol ? 8 : 5; g.strokeStyle = etat.survol ? '#ffffff' : '#4da3ff'; g.stroke();
       if (etat.progres > 0) {
@@ -319,6 +319,17 @@
       this.bAnim = ajout(bouton('Animation', 0.29, 0.07, 'anim'), this.rangeeD); this.bAnim.position.set(0.17, 0, 0);
       this.bVideo = ajout(bouton('▶ Vidéo de fonctionnement', 0.29, 0.07, 'video', { couleur: 'rgba(140,22,22,0.92)', couleurSurvol: '#d0392f' }), this.rangeeD);
       this.bFab = ajout(bouton('Fabrication (détails industriels)', 0.29, 0.07, 'fab', { couleur: 'rgba(20,80,50,0.92)', couleurSurvol: '#2e9b5f' }), this.rangeeD);
+      this.bQuiz = ajout(bouton('Quiz : 3 questions', 0.29, 0.07, 'quiz', { couleur: 'rgba(75,42,122,0.94)', couleurSurvol: '#7a4fc0' }), this.rangeeD);
+      this.quizCanvas = document.createElement('canvas'); this.quizCanvas.width = 1200; this.quizCanvas.height = 800;
+      this.quizTex = new THREE.CanvasTexture(this.quizCanvas); this.quizTex.colorSpace = THREE.SRGBColorSpace; this.quizTex.anisotropy = 8;
+      this.quizR = new THREE.Group(); this.quizR.visible = false; this.ui.add(this.quizR);
+      this.bRep = [0, 1, 2].map(i => {
+        const b = ajout(bouton('', 0.34, 0.11, 'qrep:' + i, { fs: 50 }), this.quizR);
+        b.position.set((i - 1) * 0.36, 1.335, -0.845); return b;
+      });
+      this.bQsuiv = ajout(bouton('Question suivante', 0.3, 0.07, 'qsuiv', { couleur: 'rgba(75,42,122,0.94)' }), this.quizR); this.bQsuiv.position.set(-0.17, 1.2, -0.84);
+      this.bQfin = ajout(bouton('Fermer le quiz', 0.3, 0.07, 'qfin', { couleur: 'rgba(90,30,30,0.92)' }), this.quizR); this.bQfin.position.set(0.17, 1.2, -0.84);
+      this.scoresQuiz = {};
       this.fabCanvas = document.createElement('canvas'); this.fabCanvas.width = 1200; this.fabCanvas.height = 800;
       this.fabTex = new THREE.CanvasTexture(this.fabCanvas); this.fabTex.colorSpace = THREE.SRGBColorSpace; this.fabTex.anisotropy = 8;
 
@@ -611,11 +622,15 @@
       else if (a === 'regime') { this.initSon(); this.regime = (this.regime + 1) % 3; }
       else if (a === 'quitter') this.setStereo(false);
       else if (a.startsWith('piece:')) { this.listeOuverte = false; this.inspecter(a.slice(6)); }
-      else if (a === 'retour') { if (this.grand) this.basculerGrand(); else this.fermerInspection(); }
+      else if (a === 'retour') { if (this.quiz) this.fermerQuiz(); else if (this.grand) this.basculerGrand(); else this.fermerInspection(); }
       else if (a === 'grand') this.basculerGrand();
       else if (a === 'anim') this.basculerAnim();
       else if (a === 'video') this.ouvrirVideo();
       else if (a === 'fab') this.basculerFab();
+      else if (a === 'quiz') this.ouvrirQuiz();
+      else if (a.startsWith('qrep:')) this.repondreQuiz(+a.slice(5));
+      else if (a === 'qsuiv') this.suivantQuiz();
+      else if (a === 'qfin') this.fermerQuiz();
       else if (a === 'simulation') this.lancerSim();
       else if (a === 'sim-prec' && this.sim) this.etapeSim(this.sim.k - 1);
       else if (a === 'sim-suiv' && this.sim) this.etapeSim(this.sim.k + 1);
@@ -670,13 +685,13 @@
       this.pivot.quaternion.identity();
       this.etat = 'inspect';
       this.fiche.userData.redraw(p);
-      this.grand = false; this.anim = null; this.fab = false; this.placerDessin(false);
+      this.grand = false; this.anim = null; this.fab = false; this.quiz = null; this.placerDessin(false);
       this.montrerDessin(p);
       this.majUI();
     },
     fermerInspection(immediat) {
       if (!this.insp) return;
-      this.anim = null; this.fab = false; this.grand = false; this.placerDessin(false);
+      this.anim = null; this.fab = false; this.quiz = null; this.grand = false; this.placerDessin(false);
       if (immediat) { this.insp.k = 0; this.finInspection(); return; }
       this.insp.sens = -1;
     },
@@ -697,23 +712,96 @@
       mat.map = this.videTex; mat.needsUpdate = true;
       new THREE.TextureLoader().load(p.drawing, t => {
         t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.textures[p.id] = t;
-        if (this.insp && this.insp.id === p.id && !this.anim && !this.fab) { mat.map = t; mat.needsUpdate = true; }
+        if (this.insp && this.insp.id === p.id && !this.anim && !this.fab && !this.quiz) { mat.map = t; mat.needsUpdate = true; }
       });
     },
     basculerAnim() {
       if (!this.insp) return;
       const nom = window.INDUCTA_ANIM.pourPiece[this.insp.id]; if (!nom) return;
-      this.fab = false;
+      this.fab = false; this.quiz = null;
       if (this.anim) { this.anim = null; this.montrerDessin(this.pieces[this.insp.id]); }
       else { this.anim = nom; this.tAnim = 0; this.cadreDessin.material.map = this.animTex; this.cadreDessin.material.needsUpdate = true; }
     },
+    /* ---------------- quiz de la fiche ---------------- */
+    ouvrirQuiz() {
+      if (!this.insp) return;
+      const p = this.pieces[this.insp.id]; if (!p.quiz || !p.quiz.length) return;
+      if (this.quiz) { this.fermerQuiz(); return; }
+      this.anim = null; this.fab = false;
+      this.quiz = { id: p.id, i: 0, score: 0, rep: null, fini: false };
+      this.questionQuiz();
+      if (!this.grand) this.basculerGrand();
+      this.bandeau('Quiz : lis la question et touche la bonne réponse.', 3500, 'ok');
+    },
+    questionQuiz() {
+      const Z = this.quiz, Q = this.pieces[Z.id].quiz[Z.i];
+      Z.rep = null; Z.perm = [0, 1, 2].slice(0, Q.choix.length);
+      for (let i = Z.perm.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [Z.perm[i], Z.perm[j]] = [Z.perm[j], Z.perm[i]]; }
+      this.bRep.forEach((b, j) => { b.userData.set('teinte', null); b.userData.set('texte', j < Z.perm.length ? Q.choix[Z.perm[j]] : ''); });
+      this.dessinerQuiz();
+      this.majUI();
+    },
+    repondreQuiz(j) {
+      const Z = this.quiz; if (!Z || Z.rep !== null || Z.fini) return;
+      const Q = this.pieces[Z.id].quiz[Z.i], bon = Z.perm[j] === Q.bonne;
+      Z.rep = j; if (bon) Z.score++;
+      this.bRep.forEach((b, k) => b.userData.set('teinte', Z.perm[k] === Q.bonne ? '#1d7a3a' : (k === j ? '#b3261e' : null)));
+      this.bandeau(bon ? '✔ Bonne réponse ! ' + Q.explication : '✘ Pas tout à fait. Bonne réponse : « ' + Q.choix[Q.bonne] + ' ».', 4500, bon ? 'ok' : 'erreur');
+      this.dessinerQuiz(); this.majUI();
+    },
+    suivantQuiz() {
+      const Z = this.quiz; if (!Z) return;
+      const n = this.pieces[Z.id].quiz.length;
+      if (Z.fini) { Z.i = 0; Z.score = 0; Z.fini = false; this.questionQuiz(); return; }
+      if (Z.rep === null) return;
+      if (Z.i < n - 1) { Z.i++; this.questionQuiz(); return; }
+      Z.fini = true; this.scoresQuiz[Z.id] = Math.max(this.scoresQuiz[Z.id] || 0, Z.score);
+      this.bandeau('Score : ' + Z.score + ' / ' + n + (Z.score === n ? ' — parfait !' : ''), 4000, Z.score === n ? 'ok' : '');
+      this.dessinerQuiz(); this.majUI();
+    },
+    fermerQuiz() {
+      if (!this.quiz) return;
+      this.quiz = null;
+      if (this.insp) this.montrerDessin(this.pieces[this.insp.id]);
+      if (this.grand) this.basculerGrand();
+      this.majUI();
+    },
+    dessinerQuiz() {
+      const Z = this.quiz, p = this.pieces[Z.id], n = p.quiz.length, Q = p.quiz[Z.i];
+      const g = this.quizCanvas.getContext('2d'), W = 1200, H = 800;
+      g.fillStyle = '#fbf8f1'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#4b2a7a'; g.fillRect(0, 0, W, 86);
+      g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillText('Quiz · ' + p.num + ' ' + p.name, 28, 44);
+      g.textAlign = 'right'; g.fillText(Z.fini ? 'Résultat' : 'Question ' + (Z.i + 1) + ' / ' + n, W - 28, 44);
+      g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      if (Z.fini) {
+        g.textAlign = 'center'; g.fillStyle = '#4b2a7a'; g.font = 'bold 120px Arial'; g.fillText(Z.score + ' / ' + n, W / 2, 300);
+        g.fillStyle = ENCRE; g.font = '36px Arial';
+        g.fillText(Z.score === n ? 'Parfait, tu maîtrises cette pièce !' : (Z.score >= n - 1 ? 'Bien ! Relis la fiche pour la dernière.' : 'Relis la fiche et recommence le quiz.'), W / 2, 390);
+      } else {
+        g.fillStyle = ENCRE; g.font = 'bold 42px Arial';
+        let y = 160; wrap(g, Q.question, W - 80).slice(0, 3).forEach(l => { g.fillText(l, 40, y); y += 54; });
+        if (Z.rep !== null) {
+          const bon = Z.perm[Z.rep] === Q.bonne;
+          y += 20; g.fillStyle = bon ? '#1d7a3a' : '#b3261e'; g.font = 'bold 38px Arial';
+          g.fillText(bon ? '✔ Bonne réponse !' : '✘ Pas tout à fait.', 40, y); y += 48;
+          g.fillStyle = ENCRE; g.font = '30px Arial';
+          const t = (bon ? '' : 'Bonne réponse : « ' + Q.choix[Q.bonne] + ' ». ') + Q.explication;
+          wrap(g, t, W - 80).slice(0, 4).forEach(l => { g.fillText(l, 40, y); y += 38; });
+        } else { g.fillStyle = '#6b6f76'; g.font = 'italic 30px Arial'; g.fillText('Touche la bonne réponse ci-dessous.', 40, y + 30); }
+      }
+      this.quizTex.needsUpdate = true;
+      const mat = this.cadreDessin.material; mat.map = this.quizTex; mat.needsUpdate = true;
+    },
+
     /* ---------------- fiche de fabrication (gamme) ---------------- */
     basculerFab() {
       if (!this.insp) return;
       const p = this.pieces[this.insp.id]; if (!p.fabrication) return;
       const mat = this.cadreDessin.material;
       if (this.fab) { this.fab = false; this.montrerDessin(p); if (this.grand) this.basculerGrand(); return; }
-      this.anim = null; this.fab = true;
+      this.anim = null; this.quiz = null; this.fab = true;
       this.dessinerFab(this.fabCanvas.getContext('2d'), 1200, 800, p); this.fabTex.needsUpdate = true;
       mat.map = this.fabTex; mat.needsUpdate = true;
       if (!this.grand) this.basculerGrand();
@@ -1055,7 +1143,17 @@
         this.bVideo.visible = !!pv.video;
         this.bFab.visible = !!pv.fabrication;
         this.bFab.userData.set('texte', this.fab ? "Voir l'image de la pièce" : 'Fabrication (détails industriels)');
-        const rang = [this.bGrand, this.bFab, this.bVideo, this.bAnim].filter(b => b.visible);     // 2 boutons par ligne
+        this.bQuiz.visible = !!(pv.quiz && pv.quiz.length);
+        const sq = this.scoresQuiz[pv.id];
+        this.bQuiz.userData.set('texte', 'Quiz : ' + (pv.quiz ? pv.quiz.length : 0) + ' questions' + (sq !== undefined ? ' (' + sq + '/' + pv.quiz.length + ')' : ''));
+        this.quizR.visible = !!this.quiz; this.rangeeD.visible = !this.quiz;
+        if (this.quiz) {
+          const Z = this.quiz;
+          this.bRep.forEach(b => (b.visible = !Z.fini));
+          this.bQsuiv.visible = Z.rep !== null || Z.fini;
+          this.bQsuiv.userData.set('texte', Z.fini ? 'Recommencer le quiz' : (Z.i < pv.quiz.length - 1 ? 'Question suivante' : 'Voir mon score'));
+        }
+        const rang = [this.bGrand, this.bFab, this.bVideo, this.bQuiz, this.bAnim].filter(b => b.visible);     // 2 boutons par ligne
         rang.forEach((b, i) => b.position.set(rang.length > 1 ? (i % 2 - 0.5) * 0.31 : 0, -Math.floor(i / 2) * 0.085, 0));
         this.bAnim.userData.set('texte', this.anim ? 'Voir le dessin 2D' : 'Animation : ' + (a ? window.INDUCTA_ANIM.titres[a] : ''));
         this.bGrand.userData.set('texte', this.grand ? 'Réduire le dessin' : 'Agrandir le dessin');
