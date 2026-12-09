@@ -454,5 +454,33 @@
   "rapportPression": 32,
   "tauxDilution": 0.36,
   "avions": "F-16C/D Block 52, F-15E"
+ },
+ "exercice": {
+  "ordreDemontage": [
+   "F09",
+   "F08",
+   "F11",
+   "F10",
+   "F01",
+   "F06",
+   "F02",
+   "F05",
+   "F04",
+   "F03",
+   "F07"
+  ],
+  "raisons": {
+   "F09": "La tuyère ferme l'arrière du moteur : on la dépose en premier pour accéder à la post-combustion.",
+   "F08": "Tuyère enlevée : le canal de post-combustion se dépose d'un bloc, par l'arrière.",
+   "F11": "Le boîtier d'accessoires est fixé sous le carter et relié par l'arbre radial : on le débranche avant d'ouvrir le carter.",
+   "F10": "Le carter externe enveloppe tout le moteur : il faut l'enlever pour atteindre les modules internes.",
+   "F01": "L'entrée d'air et ses aubes directrices sont à l'avant, devant la soufflante.",
+   "F06": "La turbine BP est la dernière pièce à l'arrière du cœur : elle sort par l'arrière et libère l'arbre BP.",
+   "F02": "Arbre BP libéré : la soufflante sort par l'avant.",
+   "F05": "La turbine HP devient accessible par l'arrière une fois la turbine BP partie.",
+   "F04": "La chambre de combustion se dépose après la turbine HP, qui la fermait à l'arrière.",
+   "F03": "Le compresseur HP reste seul : il se dépose ensuite.",
+   "F07": "En dernier, les arbres BP et HP avec leurs roulements."
+  }
  }
 }

@@ -257,6 +257,7 @@
       const defs = [['ouvrir', 'Ouvrir le moteur'], ['liste', 'Liste des pièces']];
       if (this.data.entrefer) defs.push(['entrefer', 'Entrefer']);
       if (this.rotors.length) defs.push(['regime', 'Démarrer le moteur'], ['simulation', 'Simulation']);
+      if (this.data.exercice) defs.push(['exercice', 'Exercice : démonter']);
       defs.push(['centre', 'Recentrer'], ['quitter', 'Quitter le casque']);
       this.bPrincipaux = {};
       defs.forEach((d, i) => {
@@ -336,6 +337,15 @@
         g.fillStyle = '#f2b632'; g.beginPath(); g.moveTo(W / 2 - 26, H * 0.66); g.lineTo(W / 2 + 26, H * 0.66); g.lineTo(W / 2, H - 4); g.closePath(); g.fill();
       });
       this.marqueSim.visible = false; this.marqueSim.material.depthTest = false; this.marqueSim.renderOrder = 12; sc.add(this.marqueSim);
+
+      // ---- exercice de démontage / remontage ----
+      this.rangeeE = new THREE.Group(); this.rangeeE.position.set(0, 0.95, -1.0); this.rangeeE.rotation.x = -0.42; this.rangeeE.visible = false; sc.add(this.rangeeE);
+      [['ex-indice', 'Indice'], ['ex-reco', 'Recommencer'], ['ex-fin', "Quitter l'exercice"]].forEach((d, i) => {
+        const b = ajout(bouton(d[1], 0.26, 0.085, d[0], { fs: 58, couleur: d[0] === 'ex-fin' ? 'rgba(90,30,30,0.92)' : undefined }), this.rangeeE);
+        b.position.set((i - 1) * 0.285, 0, 0);
+      });
+      this.score = panneau(0.46, 0.5, 900, (g, W, H) => this.dessinerScore(g, W, H));
+      this.score.position.set(1.0, 1.55, -1.4); this.score.rotation.y = -0.6; this.score.visible = false; sc.add(this.score);
     },
 
     construireBadges() {
@@ -533,6 +543,7 @@
           for (const m of this.pickables) if (visible(m)) out.push(m);
         }
       }
+      if (this.etat === 'exercice') for (const m of this.pickables) if (!m.userData.badge && visible(m)) out.push(m);
       return out;
     },
     majSurvol(force) {
@@ -580,12 +591,14 @@
       const h = this.survol;
       if (!h) return;
       if (typeof h === 'object') this.action(h.userData.action);
+      else if (this.etat === 'exercice') this.choixExercice(h.slice(2));
       else this.inspecter(h.slice(2));
       this.verrou = h;
     },
     action(a) {
       if (!a) return;
       if (this.etat === 'simulation' && !/^sim|^centre$|^quitter$/.test(a)) return;     // pendant la simulation, seules ses commandes agissent
+      if (this.etat === 'exercice' && !/^ex-|^centre$|^quitter$/.test(a)) return;
       if (a === 'ouvrir') { if (this.etat === 'inspect') return; this.cible = this.cible ? 0 : 1; this.listeOuverte = false; }
       else if (a === 'liste') { if (this.etat === 'inspect') this.fermerInspection(); this.listeOuverte = !this.listeOuverte; }
       else if (a === 'entrefer') { this.listeOuverte = false; this.inspecter('E'); }
@@ -603,6 +616,10 @@
       else if (a === 'sim-suiv' && this.sim) this.etapeSim(this.sim.k + 1);
       else if (a === 'sim-pause' && this.sim) this.sim.pause = !this.sim.pause;
       else if (a === 'sim-fin') this.finSim();
+      else if (a === 'exercice') this.lancerExercice();
+      else if (a === 'ex-indice') this.indiceEx();
+      else if (a === 'ex-reco') { this.finExercice(); this.lancerExercice(); }
+      else if (a === 'ex-fin') this.finExercice();
       else if (a === 'rg' || a === 'rd' || a === 'rh' || a === 'rb') this.rotPas(a);
       else if (a === 'zp') this.zoomPas(1.2);
       else if (a === 'zm') this.zoomPas(1 / 1.2);
@@ -723,6 +740,92 @@
       bloc('Contrôles qualité', F.controles);
       g.fillStyle = '#b03a2e'; g.font = 'bold 22px Arial'; g.textAlign = 'center';
       g.fillText('Gamme indicative à but pédagogique — PROVISOIRE, à valider', W / 2, H - 28);
+    },
+
+    /* ---------------- exercice de démontage / remontage ---------------- */
+    lancerExercice() {
+      if (this.etat === 'inspect') this.fermerInspection(true);
+      this.listeOuverte = false; this.cible = 0; this.setSurvol(null); this.regime = 0;
+      this.attenteEx = true;
+      if (this.t === 0) this.demarrerExercice();
+    },
+    demarrerExercice() {
+      this.attenteEx = false;
+      const X = this.data.exercice, ordre = X.ordreDemontage.filter(id => this.groupes[id]);
+      this.ex = { ordre, raisons: X.raisons, phase: 'demontage', k: 0, erreurs: 0, indices: 0, temps: 0, l: {}, cib: {}, flash: null,
+        msg: 'Moteur monté. Touche la pièce à déposer EN PREMIER. Réfléchis à ce qui bloque l\'accès aux autres pièces.' };
+      ordre.forEach(id => { this.ex.l[id] = 0; this.ex.cib[id] = 0; });
+      this.etat = 'exercice'; this.majUI(); this.score.userData.redraw();
+    },
+    choixExercice(id) {
+      const E = this.ex; if (!E || E.phase === 'fini') return;
+      const nom = gid => this.pieces[gid].num + ' · ' + this.pieces[gid].name;
+      const attendu = E.phase === 'demontage' ? E.ordre[E.k] : E.ordre[E.ordre.length - 1 - E.k];
+      if (!(id in E.l)) return;
+      if (E.phase === 'demontage' && E.cib[id] === 1) { E.msg = nom(id) + ' est déjà déposée.'; this.majUI(); return; }
+      if (E.phase === 'remontage' && E.cib[id] === 0) { E.msg = nom(id) + ' est déjà remontée.'; this.majUI(); return; }
+      if (id !== attendu) {
+        E.erreurs++; E.flash = { id, t: 0.8, hex: 0x8a1c1c };
+        E.msg = 'Pas encore « ' + this.pieces[id].name + ' ». ' + (E.phase === 'demontage' ? 'Une autre pièce la bloque. ' : 'Remonte d\'abord la pièce la plus intérieure. ') + 'Erreurs : ' + E.erreurs + '.';
+      } else {
+        E.cib[id] = E.phase === 'demontage' ? 1 : 0; E.flash = { id, t: 0.8, hex: 0x1d7a3a };
+        E.msg = '✔ ' + nom(id) + '. ' + (E.phase === 'demontage' ? E.raisons[id] : 'Bien remontée.');
+        E.k++;
+        if (E.k >= E.ordre.length) {
+          if (E.phase === 'demontage') { E.phase = 'remontage'; E.k = 0; E.msg = 'Moteur entièrement démonté ! Remonte-le maintenant, dans l\'ordre inverse (la pièce la plus intérieure d\'abord).'; }
+          else {
+            E.phase = 'fini';
+            const note = Math.max(0, 20 - E.erreurs - 2 * E.indices);
+            E.note = note;
+            E.msg = 'Bravo, moteur remonté en ' + Math.round(E.temps) + ' s avec ' + E.erreurs + ' erreur(s) et ' + E.indices + ' indice(s). Note : ' + note + '/20.';
+          }
+        }
+      }
+      this.majUI(); this.score.userData.redraw();
+    },
+    indiceEx() {
+      const E = this.ex; if (!E || E.phase === 'fini') return;
+      const attendu = E.phase === 'demontage' ? E.ordre[E.k] : E.ordre[E.ordre.length - 1 - E.k];
+      E.indices++; E.flash = { id: attendu, t: 2.5, hex: 0x9a6a00, clignote: true };
+      E.msg = 'Indice : la pièce qui clignote en orange, « ' + this.pieces[attendu].name + ' ».';
+      this.majUI(); this.score.userData.redraw();
+    },
+    majExercice(dt) {
+      const E = this.ex;
+      if (E.phase !== 'fini') { E.temps += dt; if (this.frame % 30 === 0) this.score.userData.redraw(); }
+      for (const id of E.ordre) {
+        const c = E.cib[id]; let l = E.l[id];
+        if (l === c) continue;
+        l = clamp(l + (c > l ? 1 : -1) * dt / 1.2, 0, 1); E.l[id] = l;
+        const e = ease(l);
+        for (const n of this.groupes[id].noeuds) n.o.position.set(n.base.x + n.d.x * e, n.base.y + n.d.y * e, n.base.z + n.d.z * e);
+      }
+      const emi = (id, hex) => this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(hex));
+      if (E.flash) {
+        const F = E.flash; F.t -= dt;
+        emi(F.id, F.t <= 0 || (F.clignote && Math.floor(F.t * 4) % 2) ? 0x000000 : F.hex);
+        if (F.t <= 0) E.flash = null;
+      }
+    },
+    finExercice() {
+      this.attenteEx = false; if (!this.ex) return;
+      this.ex.ordre.forEach(id => this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0x000000)));
+      this.ex = null; this.appliquerEclate(0); this.etat = 'monte'; this.majUI();
+    },
+    dessinerScore(g, W, H) {
+      const E = this.ex; if (!E) return;
+      rr(g, 4, 4, W - 8, H - 8, 30); g.fillStyle = 'rgba(12,22,40,0.92)'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#4da3ff'; g.stroke();
+      g.fillStyle = '#4da3ff'; g.font = 'bold 50px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Exercice', W / 2, 64);
+      const n = E.ordre.length, fait = E.phase === 'fini' ? 2 * n : (E.phase === 'remontage' ? n : 0) + E.k;
+      const lignes = [['Phase', E.phase === 'fini' ? 'terminé' : (E.phase === 'demontage' ? 'démontage' : 'remontage')],
+        ['Pièces', fait + ' / ' + 2 * n], ['Erreurs', String(E.erreurs)], ['Indices', String(E.indices)], ['Temps', Math.round(E.temps) + ' s']];
+      if (E.phase === 'fini') lignes.push(['Note', E.note + ' / 20']);
+      lignes.forEach((l, i) => {
+        const y = 150 + i * 105;
+        g.textAlign = 'left'; g.fillStyle = '#cfe2ff'; g.font = '42px Arial'; g.fillText(l[0], 50, y);
+        g.textAlign = 'right'; g.fillStyle = l[0] === 'Note' ? '#7CFC9A' : (l[0] === 'Erreurs' && E.erreurs ? '#ff8a80' : '#fff'); g.font = 'bold 46px Arial'; g.fillText(l[1], W - 50, y);
+        if (l[0] === 'Pièces') { g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(50, y + 34, W - 100, 14); g.fillStyle = '#4da3ff'; g.fillRect(50, y + 34, (W - 100) * fait / (2 * n), 14); }
+      });
     },
 
     /* ---------------- simulation du fonctionnement ---------------- */
@@ -887,9 +990,14 @@
       this.bPrincipaux.liste.userData.set('texte', this.listeOuverte ? 'Fermer la liste' : 'Liste des pièces');
       this.bPrincipaux.quitter.visible = st;
       if (this.bPrincipaux.regime) this.bPrincipaux.regime.userData.set('texte', ['Démarrer le moteur', 'Post-combustion', 'Arrêter le moteur'][this.regime]);
-      this.rangee.visible = this.etat !== 'inspect' && this.etat !== 'simulation';
+      this.rangee.visible = this.etat !== 'inspect' && this.etat !== 'simulation' && this.etat !== 'exercice';
       const visP = Object.values(this.bPrincipaux).filter(b => b.visible);
-      visP.forEach((b, i) => b.position.set((i - (visP.length - 1) / 2) * 0.285, 0, 0));
+      const parLigne = visP.length > 4 ? Math.ceil(visP.length / 2) : visP.length;      // deux lignes s'il y a beaucoup de boutons
+      visP.forEach((b, i) => {
+        const lig = Math.floor(i / parLigne), nLig = lig === 0 ? parLigne : visP.length - parLigne, col = i - lig * parLigne;
+        b.position.set((col - (nLig - 1) / 2) * 0.285, visP.length > parLigne ? 0.1 - lig * 0.1 : 0, 0);
+      });
+      this.rangeeE.visible = this.score.visible = this.etat === 'exercice';
       this.rangeeS.visible = this.jauges.visible = this.etat === 'simulation';
       if (this.sim) this.bSim['sim-pause'].userData.set('texte', this.sim.pause ? 'Lecture' : 'Pause');
       this.liste.visible = this.listeOuverte && this.etat !== 'inspect';
@@ -917,7 +1025,12 @@
         const p = this.pieces[this.insp.id]; titre = p.num + ' · ' + p.name;
         txt = this.grand ? 'Dessin agrandi. « Réduire le dessin » pour revenir.' :
           '◀ ▲ ▼ ▶ tourner · − + zoom · « Retour » remet la pièce à sa place.';
-      } else if (this.etat === 'simulation' && this.sim) {
+      } else if (this.etat === 'exercice' && this.ex) {
+        const E = this.ex, n = E.ordre.length;
+        titre = 'Exercice · ' + (E.phase === 'fini' ? 'terminé' : (E.phase === 'demontage' ? 'démontage' : 'remontage') + ' · étape ' + Math.min(n, E.k + 1) + '/' + n);
+        txt = E.msg;
+      }
+      else if (this.etat === 'simulation' && this.sim) {
         const E = ETAPES[this.sim.k]; titre = 'Simulation · étape ' + (this.sim.k + 1) + '/' + ETAPES.length + ' : ' + E.t;
         txt = E.txt + (this.sim.pause ? ' (en pause)' : '');
       }
@@ -964,6 +1077,8 @@
       // simulation : attendre que le moteur soit refermé, puis animer le flux d'air
       if (this.attenteSim && this.t === 0 && this.cible === 0) this.demarrerSim();
       if (this.sim) this.majSim(dt);
+      if (this.attenteEx && this.t === 0 && this.cible === 0) this.demarrerExercice();
+      if (this.ex) this.majExercice(dt);
       // moteur F-16 en marche : rotors, flamme, son
       if (this.rotors.length) this.majRegime(dt);
       // manette / clavier
