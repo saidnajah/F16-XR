@@ -762,6 +762,7 @@
       const nom = gid => this.pieces[gid].num + ' · ' + this.pieces[gid].name;
       const attendu = E.phase === 'demontage' ? E.ordre[E.k] : E.ordre[E.ordre.length - 1 - E.k];
       if (!(id in E.l)) return;
+      if (E.flash) { this.groupes[E.flash.id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0x000000)); if (E.flash.marque) this.marqueSim.visible = false; E.flash = null; }
       if (E.phase === 'demontage' && E.cib[id] === 1) { E.msg = nom(id) + ' est déjà déposée.'; this.majUI(); return; }
       if (E.phase === 'remontage' && E.cib[id] === 0) { E.msg = nom(id) + ' est déjà remontée.'; this.majUI(); return; }
       if (id !== attendu) {
@@ -781,13 +782,23 @@
           }
         }
       }
+      this.bandeau(E.msg, E.phase === 'fini' ? 8000 : 3500, id !== attendu && E.phase !== 'fini' ? 'erreur' : 'ok');
       this.majUI(); this.score.userData.redraw();
+    },
+    bandeau(txt, ms, genre) {
+      const b = document.getElementById('bandeau'); if (!b) return;
+      b.textContent = txt; b.className = genre || ''; b.hidden = false;
+      clearTimeout(this.tBandeau); this.tBandeau = setTimeout(() => (b.hidden = true), ms || 3500);
     },
     indiceEx() {
       const E = this.ex; if (!E || E.phase === 'fini') return;
       const attendu = E.phase === 'demontage' ? E.ordre[E.k] : E.ordre[E.ordre.length - 1 - E.k];
-      E.indices++; E.flash = { id: attendu, t: 2.5, hex: 0x9a6a00, clignote: true };
+      E.indices++; E.flash = { id: attendu, t: 4, hex: 0xff7a00, clignote: true, marque: true };
       E.msg = 'Indice : la pièce qui clignote en orange, « ' + this.pieces[attendu].name + ' ».';
+      const box = new THREE.Box3().setFromObject(this.groupes[attendu].obj), c = box.getCenter(new V3());
+      this.marqueSim.userData.redraw('Indice : ' + this.pieces[attendu].name);
+      this.marqueSim.position.set(c.x, box.max.y + 0.09, c.z); this.marqueSim.visible = true;
+      this.bandeau('💡 ' + E.msg, 4000);
       this.majUI(); this.score.userData.redraw();
     },
     majExercice(dt) {
@@ -803,14 +814,16 @@
       const emi = (id, hex) => this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(hex));
       if (E.flash) {
         const F = E.flash; F.t -= dt;
-        emi(F.id, F.t <= 0 || (F.clignote && Math.floor(F.t * 4) % 2) ? 0x000000 : F.hex);
-        if (F.t <= 0) E.flash = null;
+        emi(F.id, F.t <= 0 || (F.clignote && Math.floor(F.t * 2.5) % 2) ? 0x000000 : F.hex);
+        if (F.marque && this.el.camera) { const pc = new V3(); this.el.camera.getWorldPosition(pc); this.marqueSim.lookAt(pc); }
+        if (F.t <= 0) { if (F.marque) this.marqueSim.visible = false; E.flash = null; }
       }
     },
     finExercice() {
       this.attenteEx = false; if (!this.ex) return;
       this.ex.ordre.forEach(id => this.groupes[id].meshes.forEach(m => m.material.emissive && m.material.emissive.setHex(0x000000)));
-      this.ex = null; this.appliquerEclate(0); this.etat = 'monte'; this.majUI();
+      this.ex = null; this.marqueSim.visible = false; this.appliquerEclate(0); this.etat = 'monte'; this.majUI();
+      const b = document.getElementById('bandeau'); if (b) b.hidden = true;
     },
     dessinerScore(g, W, H) {
       const E = this.ex; if (!E) return;

@@ -34,3 +34,12 @@ a-scene .a-enter-vr, a-scene .a-orientation-modal { display: none !important; }
   font: 600 17px Arial, sans-serif; padding: 12px 20px; border-radius: 999px; text-decoration: none; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
 #lien-video[hidden] { display: none; }
 .logo { letter-spacing: 0.14em; }
+
+/* bandeau de messages (exercice : indice, bonne / mauvaise pièce) */
+#bandeau { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 30; max-width: min(92vw, 640px);
+  background: #b86a00; color: #fff; font: 600 17px/1.35 Arial, sans-serif; padding: 12px 18px; border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(0,0,0,.45); text-align: center; pointer-events: none; }
+#bandeau.ok { background: #1d7a3a; }
+#bandeau.erreur { background: #b3261e; }
+#bandeau[hidden] { display: none; }
+body.stereo #bandeau { display: none; }
