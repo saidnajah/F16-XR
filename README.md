@@ -27,6 +27,24 @@ Le moteur asynchrone est remplacé par le **turbofan du F-16** (type F100-PW-229
 Les fiches du moteur asynchrone sont conservées dans `data/pieces_moteur_asynchrone.json`
 (avec `modeles/moteur_inducta.glb`) ; le bouton « Entrefer » n'apparaît que pour ce moteur.
 
+## Réalité augmentée : hologramme, étiquettes, calage (`ra.html`)
+
+Trois outils pour superposer le moteur à une **vraie maquette** posée sur l'établi :
+
+- **Hologramme** : le moteur passe en arêtes lumineuses translucides, colorées par arbre
+  (**bleu** = arbre BP, **orange** = arbre HP, **vert** = pièces fixes, carter en filigrane). La pièce choisie devient jaune.
+  Fonctionne avec la vue éclatée, le démarrage, la post-combustion et le bouton « Carter ».
+- **Étiquettes** : le nom de chaque pièce flotte au-dessus d'elle (celle de la pièce choisie est en jaune).
+- **Calage** (en AR) : après avoir touché l'écran pour poser le moteur, le bouton **Calage** ouvre quatre curseurs
+  (taille, rotation, décalage le long de l'axe, hauteur) et des raccourcis **Ø 15 cm** (maquette de 150 mm,
+  échelle ×0,127), **×0,3** et **Réel**. Le bouton « Taille » fait défiler ces trois échelles.
+  Procédure : poser la maquette, lancer l'AR, viser le dessus de l'établi, toucher pour poser, choisir l'échelle
+  de la maquette, puis ajuster rotation et décalages jusqu'à ce que l'hologramme recouvre la maquette.
+
+Limites : le calage est **manuel** (pas de suivi automatique de la maquette) ; il tient tant que la session AR
+reste ouverte et se refait à chaque nouvelle pose. Un suivi automatique demanderait un marqueur ou une
+reconnaissance d'objet (par exemple MindAR ou Vuforia). WebXR en AR n'existe pas sur iPhone : la page y fonctionne en 3D.
+
 ## Lancer
 
 - **En ligne (iPhone / Android)** : la page doit être servie en **HTTPS** (GitHub Pages) pour que le téléphone

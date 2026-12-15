@@ -41,6 +41,14 @@
   #info .x{position:absolute;top:6px;right:8px;background:none;border:0;font-size:20px;color:var(--mut)}
   #hint{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);width:min(320px,86vw);padding:14px;text-align:center;border-color:var(--sel);pointer-events:none}
   #hint b{display:block;color:var(--sel);font-size:16px;margin-bottom:4px}
+  #cal{position:absolute;left:8px;right:8px;max-width:520px;margin:0 auto;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  #cal h3{margin:0 0 2px;font-size:13px;color:var(--sel)}
+  #cal .rw{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+  #cal .rw span{flex:0 0 62px}
+  #cal .rw b{flex:0 0 112px;text-align:right;color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums}
+  #cal .rw input{flex:1;min-width:0}
+  #cal .pre{display:flex;gap:6px}
+  #cal .pre button{flex:1;font-size:12px;padding:7px 2px}
   #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,17,23,.72);padding:20px}
   #start .card{max-width:380px;padding:20px;text-align:center}
   #start h1{margin:0 0 6px;font-size:20px}
@@ -75,6 +83,16 @@
     <h2 id="iName"></h2><p id="iDesc"></p><ul id="iSpecs"></ul>
     <div class="row"><button id="bIso" style="flex:1">Isoler cette pièce</button><button id="bVid" style="flex:1">▶ Vidéo</button></div>
   </div>
+  <div id="cal" class="card" hidden>
+    <h3>Calage sur la maquette réelle</h3>
+    <div class="rw"><span>Taille</span><input id="cScale" type="range" min="-3219" max="182" step="2"><b id="cScaleV"></b></div>
+    <div class="rw"><span>Rotation</span><input id="cYaw" type="range" min="-180" max="180" step="1" value="0"><b id="cYawV"></b></div>
+    <div class="rw"><span>Axe moteur</span><input id="cDx" type="range" min="-60" max="60" step="0.5" value="0"><b id="cDxV"></b></div>
+    <div class="rw"><span>Hauteur</span><input id="cDy" type="range" min="-30" max="30" step="0.5" value="0"><b id="cDyV"></b></div>
+    <div class="pre">
+      <button id="pMaq">Ø 15 cm</button><button id="pTable">×0,3</button><button id="pReel">Réel</button><button id="pZero">Recaler à 0</button>
+    </div>
+  </div>
   <div id="panel" class="card">
     <div class="row">
       <button id="bRun" class="big">Démarrer</button>
@@ -91,6 +109,9 @@
       <button id="bDemo">Démo auto</button>
       <button id="bScale" class="xr-only">Maquette</button>
       <button id="bPlace" class="xr-only">Replacer</button>
+      <button id="bHolo">Hologramme</button>
+      <button id="bLab">Étiquettes</button>
+      <button id="bCal" class="xr-only">Calage</button>
       <button id="bBack" class="no-xr">← Atelier XR</button>
     </div>
     <div id="chips"></div>
@@ -206,7 +227,7 @@ loader.load('modeles/moteur_f16.glb', async gltf => {
   if (d) for (const p of d.pieces) for (const k in parts) if (parts[k].node.name === p.id) {
     parts[k].name = p.num + ' · ' + p.name; parts[k].desc = p.role; parts[k].video = p.video;
   }
-  buildChips();
+  buildChips(); buildLabels();
   $('load').style.width = '100%'; setTimeout(() => $('load').hidden = true, 400);
 }, e => { if (e.total) $('load').style.width = (e.loaded/e.total*100) + '%'; },
    err => { $('startMsg').textContent = "Impossible de charger le modèle 3D du moteur."; console.error(err); });
@@ -216,7 +237,11 @@ loader.load('modeles/moteur_f16.glb', async gltf => {
 /* ------------------------------------------------------------ */
 const sim = { running:false, throttle:0, n1:0, n2:0, ab:0, thrust:0 };
 const state = { explode:false, explodeF:0, cut:'plein', sound:true, demo:false, ar:false, placing:false, scale:1,
-  selected:null, isolated:false, lpA:0, hpA:0 };
+  selected:null, isolated:false, lpA:0, hpA:0, holo:false, labels:false, cal:false };
+const DIAM_REEL = 1.18;                 // diamètre réel du moteur (m) : sert à afficher le diamètre de la maquette
+const S_MAQ = 0.15 / DIAM_REEL;         // échelle d'une maquette de 150 mm de diamètre (≈ ×0,127)
+const base = { pos:new THREE.Vector3(), yaw:0 };   // point posé par l'utilisateur (calage appliqué par-dessus)
+const cal = { yaw:0, dx:0, dy:0 };                 // yaw en degrés, dx / dy en mètres
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t,0,1); return t*t*(3-2*t); };
 
@@ -289,8 +314,107 @@ function cycleCut(){
     m.transparent = state.cut === 'transparent'; m.opacity = state.cut === 'transparent' ? 0.15 : 1;
     m.depthWrite = state.cut === 'plein'; m.needsUpdate = true;
   }
+  // En mode hologramme les carters n'ont plus leur matériau d'origine : on les masque par l'objet lui-même
+  if (model) model.traverse(o => { if (o.isMesh && shellMats.includes(o.userData.origMat || o.material)) o.visible = state.cut !== 'masqué'; });
   refreshUI();
 }
+
+/* ------------------------------------------------------------ */
+/* Mode hologramme : arêtes colorées par arbre (BP bleu, HP orange, fixe vert) */
+/* ------------------------------------------------------------ */
+const HOLO_COL = { LP:0x4db8ff, HP:0xffa24d, ST:0x57e6b0, SHELL:0x8fb4ff };
+const holoMats = {};
+const selLineMat = new THREE.LineBasicMaterial({ color:0xffd33d, transparent:true, opacity:1, depthWrite:false });
+function holoMat(kind){
+  if (!holoMats[kind]) holoMats[kind] = {
+    fill: new THREE.MeshBasicMaterial({ color:HOLO_COL[kind], transparent:true, opacity: kind === 'SHELL' ? 0.05 : 0.13, depthWrite:false, side:THREE.DoubleSide }),
+    line: new THREE.LineBasicMaterial({ color:HOLO_COL[kind], transparent:true, opacity: kind === 'SHELL' ? 0.4 : 0.9, depthWrite:false })
+  };
+  return holoMats[kind];
+}
+function spoolOf(o){ for (; o; o = o.parent){ const s = o.userData && o.userData.spool; if (s) return s; } return null; }
+function under(o, node){ for (; o; o = o.parent) if (o === node) return true; return false; }
+function setHolo(on){
+  state.holo = on;
+  if (model) model.traverse(o => {
+    if (!o.isMesh) return;
+    const m0 = o.userData.origMat || (o.userData.origMat = o.material);
+    if (/^F16_flamme/.test(m0.name)) return;           // les flammes gardent leur aspect
+    if (on){
+      const sp = spoolOf(o), kind = shellMats.includes(m0) ? 'SHELL' : sp === 'LP' ? 'LP' : sp === 'HP' ? 'HP' : 'ST';
+      o.userData.kind = kind;
+      const hm = holoMat(kind);
+      o.material = hm.fill;
+      if (!o.userData.holo){
+        const ln = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 28), hm.line);
+        ln.userData.noPick = true; ln.raycast = () => {}; o.add(ln); o.userData.holo = ln;
+      }
+      o.userData.holo.material = hm.line; o.userData.holo.visible = true;
+    } else {
+      o.material = m0;
+      if (o.userData.holo) o.userData.holo.visible = false;
+    }
+  });
+  if (stand) stand.visible = !on && !state.isolated;
+  refreshUI();
+}
+function applyHoloSel(){   // la pièce choisie passe en jaune
+  if (!state.holo || !model) return;
+  model.traverse(o => {
+    if (!o.isMesh || !o.userData.holo) return;
+    o.userData.holo.material = state.selected && under(o, state.selected.node) ? selLineMat : holoMat(o.userData.kind).line;
+  });
+}
+function toggleHolo(){ setHolo(!state.holo); }
+
+/* ------------------------------------------------------------ */
+/* Étiquettes 3D au-dessus de chaque pièce                       */
+/* ------------------------------------------------------------ */
+const labels = [];
+function labelTex(text, selected){
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  const g = cv.getContext('2d');
+  g.fillStyle = selected ? 'rgba(61,52,18,.92)' : 'rgba(13,17,23,.82)';
+  g.strokeStyle = selected ? '#ffd33d' : '#58a6ff'; g.lineWidth = 6;
+  g.beginPath(); g.roundRect(6, 6, 500, 116, 28); g.fill(); g.stroke();
+  g.fillStyle = selected ? '#ffd33d' : '#e6edf3'; g.font = '600 52px system-ui,sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 68, 470);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildLabels(){
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3(), c = new THREE.Vector3(), top = new THREE.Vector3();
+  ORDER.forEach((k, i) => {
+    const p = parts[k]; if (!p) return;
+    box.setFromObject(p.node); box.getCenter(c);
+    top.set(c.x, box.max.y + (i % 2 ? 0.42 : 0.14), c.z);       // une étiquette sur deux est surélevée : moins de chevauchement
+    const tex = labelTex(INFO[k].short, false), texSel = labelTex(INFO[k].short, true);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthTest:false, depthWrite:false }));
+    sp.scale.set(0.62, 0.155, 1); sp.renderOrder = 20; sp.visible = state.labels;
+    sp.userData.noPick = true; sp.raycast = () => {}; sp.userData.tex = tex; sp.userData.texSel = texSel; sp.userData.part = p;
+    p.node.add(sp); sp.position.copy(p.node.worldToLocal(top.clone()));
+    labels.push(sp);
+  });
+}
+function toggleLabels(){ state.labels = !state.labels; for (const s of labels) s.visible = state.labels; refreshUI(); }
+
+/* ------------------------------------------------------------ */
+/* Calage sur une maquette réelle (taille, rotation, décalages)  */
+/* ------------------------------------------------------------ */
+const Y = new THREE.Vector3(0,1,0);
+function applyCal(){
+  const yaw = base.yaw + cal.yaw*Math.PI/180;
+  holder.rotation.set(0, yaw, 0);
+  holder.position.copy(base.pos).add(new THREE.Vector3(cal.dx, cal.dy, 0).applyAxisAngle(Y, yaw));
+}
+function setScale(v){
+  state.scale = clamp(v, 0.04, 1.2); holder.scale.setScalar(state.scale);
+  footprint.scale.setScalar(state.scale/0.3);
+  refreshUI();
+}
+function resetCal(){ cal.yaw = cal.dx = cal.dy = 0; applyCal(); refreshUI(); }
+function toggleCal(){ state.cal = !state.cal; if (state.cal) select(null); refreshUI(); layoutInfo(); }
+const fr = (v, d=1) => v.toFixed(d).replace('.', ',');
 function toggleSound(){ initAudio(); state.sound = !state.sound; refreshUI(); }
 function toggleDemo(){
   if (!demoAction) return;
@@ -303,6 +427,7 @@ function toggleDemo(){
 function select(key){
   state.selected = key && parts[key] ? parts[key] : null;
   const p = state.selected;
+  if (p) state.cal = false;
   $('info').hidden = !p;
   if (p){
     $('iName').textContent = p.name; $('iDesc').textContent = p.desc;
@@ -314,10 +439,14 @@ function select(key){
 function toggleIsolate(){
   state.isolated = !state.isolated && !!state.selected;
   for (const k of ORDER) if (parts[k]) parts[k].node.visible = !state.isolated || parts[k] === state.selected;
-  if (stand) stand.visible = !state.isolated;
+  if (stand) stand.visible = !state.isolated && !state.holo;
   refreshUI();
 }
-function toggleScale(){ state.scale = state.scale === 1 ? 0.3 : 1; holder.scale.setScalar(state.scale); refreshUI(); }
+function toggleScale(){   // réel → ×0,3 → maquette Ø150 mm → réel
+  const P = [1, 0.3, S_MAQ];
+  let i = 0; for (let k = 1; k < P.length; k++) if (Math.abs(Math.log(P[k]/state.scale)) < Math.abs(Math.log(P[i]/state.scale))) i = k;
+  setScale(P[(i+1) % P.length]);
+}
 function startPlacing(){ if (!state.ar) return; state.placing = true; holder.visible = false; refreshUI(); }
 
 function buildChips(){
@@ -329,12 +458,20 @@ function buildChips(){
     $('chips').appendChild(b);
   }
 }
-function layoutInfo(){ $('info').style.bottom = ($('panel').offsetHeight + 16) + 'px'; }
+function layoutInfo(){ const b = ($('panel').offsetHeight + 16) + 'px'; $('info').style.bottom = b; $('cal').style.bottom = b; }
 
 $('thr').addEventListener('input', e => setThrottle(e.target.value/100));
 $('bRun').onclick = toggleRun; $('bExp').onclick = toggleExplode; $('bCut').onclick = cycleCut;
 $('bSnd').onclick = toggleSound; $('bDemo').onclick = toggleDemo; $('bScale').onclick = toggleScale;
 $('bPlace').onclick = startPlacing;
+$('bHolo').onclick = toggleHolo; $('bLab').onclick = toggleLabels; $('bCal').onclick = toggleCal;
+const fromLog = v => Math.exp(v/1000);
+$('cScale').addEventListener('input', e => setScale(fromLog(+e.target.value)));
+$('cYaw').addEventListener('input', e => { cal.yaw = +e.target.value; applyCal(); refreshUI(); });
+$('cDx').addEventListener('input', e => { cal.dx = +e.target.value/100; applyCal(); refreshUI(); });
+$('cDy').addEventListener('input', e => { cal.dy = +e.target.value/100; applyCal(); refreshUI(); });
+$('pMaq').onclick = () => setScale(S_MAQ); $('pTable').onclick = () => setScale(0.3); $('pReel').onclick = () => setScale(1);
+$('pZero').onclick = resetCal;
 $('bBack').onclick = () => { location.href = 'index.html'; };
 $('bVid').onclick = () => { if (state.selected?.video) window.open(state.selected.video, '_blank', 'noopener'); }; $('bIso').onclick = toggleIsolate; $('infoX').onclick = () => select(null);
 $('b3D').onclick = () => { $('start').hidden = true; };
@@ -349,10 +486,17 @@ function refreshUI(){
   $('bSnd').classList.toggle('on', state.sound);
   $('bDemo').hidden = !demoAction; $('bDemo').classList.toggle('on', state.demo); $('bDemo').textContent = state.demo ? 'Arrêter la démo' : 'Démo auto';
   $('thr').disabled = state.demo;
-  $('bScale').textContent = state.scale === 1 ? 'Taille réelle' : 'Maquette';
+  $('bScale').textContent = 'Taille : ' + (Math.abs(state.scale-1) < 0.01 ? 'réelle' : Math.abs(state.scale-S_MAQ) < 0.003 ? 'Ø 15 cm' : '×' + fr(state.scale, 2));
   $('bIso').textContent = state.isolated ? 'Tout afficher' : 'Isoler cette pièce';
   $('hint').hidden = !state.placing;
+  $('bHolo').classList.toggle('on', state.holo); $('bLab').classList.toggle('on', state.labels); $('bCal').classList.toggle('on', state.cal);
+  $('cal').hidden = !state.cal;
+  $('cScale').value = Math.round(Math.log(state.scale)*1000);
+  $('cScaleV').textContent = '×' + fr(state.scale, 3) + ' · Ø ' + fr(DIAM_REEL*100*state.scale, 1) + ' cm';
+  $('cYawV').textContent = fr(cal.yaw, 0) + '°'; $('cDxV').textContent = fr(cal.dx*100, 1) + ' cm'; $('cDyV').textContent = fr(cal.dy*100, 1) + ' cm';
   for (const b of $('chips').children) b.classList.toggle('on', state.selected?.key === b.dataset.key);
+  for (const s of labels) s.material.map = state.selected === s.userData.part ? s.userData.texSel : s.userData.tex;
+  applyHoloSel();
 }
 
 /* ------------------------------------------------------------ */
@@ -366,7 +510,7 @@ function pick(){
   for (const h of raycaster.intersectObject(model, true)){
     const o = h.object;
     if (o.userData.noPick || !o.material.visible || !shown(o)) continue;
-    if (shellMats.includes(o.material) && state.cut !== 'plein') continue;
+    if (shellMats.includes(o.userData.origMat || o.material) && state.cut !== 'plein') continue;
     for (let p = o; p; p = p.parent) if (p.userData.component && parts[p.userData.component]) return p.userData.component;
   }
   return null;
@@ -386,8 +530,9 @@ renderer.domElement.addEventListener('pointerup', e => {
 /* ------------------------------------------------------------ */
 const reticle = new THREE.Group(); reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 reticle.add(new THREE.Mesh(new THREE.RingGeometry(0.07, 0.095, 40).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color:0xffd33d })));
-reticle.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(4.85*0.3, 1.0*0.3).rotateX(-Math.PI/2)),
-  new THREE.LineBasicMaterial({ color:0xffd33d, transparent:true, opacity:0.6 })));
+const footprint = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(4.85*0.3, 1.0*0.3).rotateX(-Math.PI/2)),
+  new THREE.LineBasicMaterial({ color:0xffd33d, transparent:true, opacity:0.6 }));
+reticle.add(footprint);   // l'emprise jaune suit la taille choisie (setScale)
 let hitSource = null;
 const tmpM = new THREE.Matrix4();
 const ctrl = renderer.xr.getController(0); scene.add(ctrl);
@@ -396,7 +541,7 @@ ctrl.addEventListener('select', () => {
     if (!reticle.visible) return;
     const pos = new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
     camera.getWorldPosition(vCam);
-    holder.position.copy(pos); holder.rotation.set(0, Math.atan2(vCam.x - pos.x, vCam.z - pos.z), 0);
+    base.pos.copy(pos); base.yaw = Math.atan2(vCam.x - pos.x, vCam.z - pos.z); cal.yaw = cal.dx = cal.dy = 0; applyCal();
     holder.visible = true; state.placing = false; reticle.visible = false; refreshUI(); return;
   }
   tmpM.identity().extractRotation(ctrl.matrixWorld);
@@ -415,11 +560,12 @@ async function startAR(){
     hitSource = await session.requestHitTestSource({ space: await session.requestReferenceSpace('viewer') });
     state.ar = true; document.body.classList.add('ar');
     $('start').hidden = true; scene.background = null; floor.visible = false; controls.enabled = false;
-    state.scale = 0.3; holder.scale.setScalar(0.3); select(null); startPlacing();
+    setScale(state.scale < 1 ? state.scale : 0.3); select(null); startPlacing();
     session.addEventListener('end', () => {
-      hitSource = null; state.ar = false; state.placing = false; document.body.classList.remove('ar');
+      hitSource = null; state.ar = false; state.placing = false; state.cal = false; document.body.classList.remove('ar');
       scene.background = BG; floor.visible = true; controls.enabled = true; reticle.visible = false;
-      holder.visible = true; holder.position.set(0,0,0); holder.rotation.set(0,0,0); state.scale = 1; holder.scale.setScalar(1);
+      base.pos.set(0,0,0); base.yaw = 0; cal.yaw = cal.dx = cal.dy = 0;
+      holder.visible = true; holder.position.set(0,0,0); holder.rotation.set(0,0,0); setScale(1);
       camera.position.copy(camHome()); controls.update(); refreshUI();
     });
     refreshUI(); layoutInfo();
