@@ -66,6 +66,7 @@
   body.ar .no-xr{display:none}
   #load{position:absolute;top:0;left:0;height:3px;background:var(--acc);width:0;transition:width .2s}
   [hidden]{display:none!important}
+  body.vr #ui{display:none}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
@@ -118,6 +119,7 @@
       <button id="bLab">Étiquettes</button>
       <button id="bCal" class="xr-only">Calage</button>
       <button id="bTidy" class="xr-only">Ranger</button>
+      <button id="bVR2" class="no-xr">Mode casque</button>
       <button id="bBack" class="no-xr">← Atelier XR</button>
     </div>
     <div id="chips"></div>
@@ -129,6 +131,7 @@
       <div class="msg" id="startMsg">Vérification de la réalité augmentée…</div>
       <button id="bAR" class="big" disabled>Lancer la réalité augmentée</button>
       <button id="b3D">Voir en 3D sur l'écran</button>
+      <button id="bVR">Mode casque (visualiseur à smartphone)</button>
       <a href="index.html">← Retour à l'atelier XR</a>
     </div>
   </div>
@@ -140,6 +143,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { StereoEffect } from 'three/addons/effects/StereoEffect.js';
 
 /* ------------------------------------------------------------ */
 /* Fiches pédagogiques (clés = propriété "component" du .glb)   */
@@ -663,7 +667,239 @@ function endPointer(e, cancelled){
 }
 gestEl.addEventListener('pointerup', e => endPointer(e, false));
 gestEl.addEventListener('pointercancel', e => endPointer(e, true));
+$('bVR').onclick = () => enterVR(); $('bVR2').onclick = () => enterVR();
 $('bTidy').onclick = () => { for (const k of ORDER) if (parts[k] && parts[k].manual) parts[k].manual.set(0,0,0); refreshUI(); };
+
+/* ------------------------------------------------------------ */
+/* Mode casque : visualiseur à smartphone (type Cardboard, EVO Next…) */
+/*  - écran partagé en deux vues (une par œil), orientation de la tête au gyroscope */
+/*  - on regarde une pièce ~1,5 s pour la sélectionner ; menu 3D en regardant vers le bas */
+/*  - sans capteur (ordinateur) : glisser à la souris ou flèches pour regarder autour ; clic = valider */
+/* ------------------------------------------------------------ */
+state.vr = false;
+const effect = new StereoEffect(renderer);
+const DEG = Math.PI/180;
+const VR_DIST = [2.6, 3.6, 4.6, 5.6, 7.0];
+const vr = { idx:2, sensor:false, q:new THREE.Quaternion(), qYaw:new THREE.Quaternion(), needRecenter:true,
+  look:{ yaw:0, pitch:0 }, rig:new THREE.Vector3(0, 1.25, 4.6), gazeId:null, gazeT:0, tgt:null,
+  introUntil:0, infoKey:'#', menuT:0, built:false, fs:false, wake:null, drag:null };
+const vrGroup = new THREE.Group(); vrGroup.visible = false; scene.add(vrGroup);
+const menu = new THREE.Group(); vrGroup.add(menu);
+let infoPanel = null, statusPlane = null, reticle3 = null, reticleDot = null;
+
+const MENU = [
+  ['run','Démarrer'], ['gazM','Gaz −'], ['gazP','Gaz +'], ['ab','Post-comb.'], ['close','Fermer fiche'], ['iso','Isoler'],
+  ['exp','Éclaté'], ['cut','Carter'], ['holo','Hologramme'], ['lab','Étiquettes'], ['center','Recentrer'], ['quit','Quitter'],
+  ['rotL','◄ Tourner'], ['rotR','Tourner ►'], ['near','Plus près'], ['far','Plus loin'] ];
+function menuLabel(id){
+  if (id === 'run') return sim.running ? 'Arrêter' : 'Démarrer';
+  if (id === 'cut') return 'Carter : ' + state.cut;
+  return MENU.find(m => m[0] === id)[1];
+}
+function menuOn(id){
+  return id === 'run' ? sim.running : id === 'exp' ? state.explode : id === 'holo' ? state.holo
+       : id === 'lab' ? state.labels : id === 'cut' ? state.cut !== 'plein' : false;
+}
+function drawButton(b){
+  const id = b.userData.id, on = menuOn(id), txt = menuLabel(id), key = txt + '|' + on;
+  if (b.userData.key === key) return;
+  b.userData.key = key;
+  const g = b.userData.ctx;
+  g.clearRect(0, 0, 256, 128);
+  g.fillStyle = id === 'quit' ? '#4a1f1f' : on ? '#1f3a5f' : '#1a2230';
+  g.strokeStyle = id === 'quit' ? '#ff7b72' : on ? '#58a6ff' : '#3b4656'; g.lineWidth = 6;
+  g.beginPath(); g.roundRect(5, 5, 246, 118, 22); g.fill(); g.stroke();
+  g.fillStyle = '#e6edf3'; g.font = '600 36px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(txt, 128, 66, 226);
+  b.material.map.needsUpdate = true;
+}
+function canvasPlane(w, h, pw, ph){
+  const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map:tex, transparent:true, depthWrite:false }));
+  m.userData.ctx = cv.getContext('2d'); m.userData.cv = cv; return m;
+}
+function wrap(g, text, x, y, maxW, lh){
+  let line = '';
+  for (const w of text.split(' ')){
+    const t = line ? line + ' ' + w : w;
+    if (g.measureText(t).width > maxW && line){ g.fillText(line, x, y); y += lh; line = w; } else line = t;
+  }
+  if (line){ g.fillText(line, x, y); y += lh; }
+  return y;
+}
+function buildVR(){
+  if (vr.built) return; vr.built = true;
+  MENU.forEach(([id], i) => {
+    const b = canvasPlane(0.27, 0.135, 256, 128); b.userData.id = id;
+    b.position.set(((i % 6) - 2.5)*0.29, (1 - Math.floor(i/6))*0.16, 0);
+    menu.add(b);
+  });
+  statusPlane = canvasPlane(1.74, 0.12, 1024, 67); statusPlane.position.set(0, 0.42, 0); menu.add(statusPlane);
+  menu.rotation.x = -0.5;
+  infoPanel = canvasPlane(2.8, 1.4, 1024, 512); infoPanel.position.set(0, 2.7, 0.6); vrGroup.add(infoPanel);
+  // réticule : anneau fixe + disque qui grossit pendant le regard
+  reticle3 = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.04, 0.05, 32), new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.85, depthTest:false }));
+  reticleDot = new THREE.Mesh(new THREE.CircleGeometry(0.04, 32), new THREE.MeshBasicMaterial({ color:0xffd33d, transparent:true, opacity:0.9, depthTest:false }));
+  ring.renderOrder = reticleDot.renderOrder = 100; reticleDot.scale.setScalar(0.001);
+  reticle3.add(ring, reticleDot); vrGroup.add(reticle3);
+  // repli sans capteur : souris / clavier
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', e => { if (state.vr) vr.drag = { x:e.clientX, y:e.clientY, moved:false }; });
+  el.addEventListener('pointermove', e => {
+    if (!state.vr || !vr.drag || !(e.buttons & 1)) return;
+    if (Math.hypot(e.clientX - vr.drag.x, e.clientY - vr.drag.y) > 6) vr.drag.moved = true;
+    if (!vr.sensor){ vr.look.yaw -= e.movementX*0.004; vr.look.pitch = clamp(vr.look.pitch - e.movementY*0.004, -1.4, 1.4); }
+  });
+  el.addEventListener('pointerup', () => { if (state.vr && vr.drag && !vr.drag.moved && vr.tgt) vrTrigger(vr.tgt); vr.drag = null; });
+  addEventListener('keydown', e => {
+    if (!state.vr) return;
+    if (e.key === 'Enter' || e.key === ' ') { if (vr.tgt) vrTrigger(vr.tgt); e.preventDefault(); }
+    if (vr.sensor) return;
+    if (e.key === 'ArrowLeft') vr.look.yaw += 0.06; if (e.key === 'ArrowRight') vr.look.yaw -= 0.06;
+    if (e.key === 'ArrowUp') vr.look.pitch = clamp(vr.look.pitch + 0.06, -1.4, 1.4);
+    if (e.key === 'ArrowDown') vr.look.pitch = clamp(vr.look.pitch - 0.06, -1.4, 1.4);
+  });
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) vr.fs = true; else if (vr.fs && state.vr) exitVR();
+  });
+}
+const _e = new THREE.Euler(), _q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), _q0 = new THREE.Quaternion();
+const _zAx = new THREE.Vector3(0,0,1), _yAx = new THREE.Vector3(0,1,0), _fwd = new THREE.Vector3();
+function onOrient(e){
+  if (e.alpha === null || e.beta === null || e.gamma === null) return;
+  vr.sensor = true;
+  const orient = (screen.orientation ? screen.orientation.angle : (window.orientation || 0)) * DEG;
+  _e.set(e.beta*DEG, e.alpha*DEG, -e.gamma*DEG, 'YXZ');
+  vr.q.setFromEuler(_e).multiply(_q1).multiply(_q0.setFromAxisAngle(_zAx, -orient));
+  if (vr.needRecenter) vrRecenter();
+}
+function vrRecenter(){          // la direction actuelle du regard devient « face au moteur »
+  if (vr.sensor){ _e.setFromQuaternion(vr.q, 'YXZ'); vr.qYaw.setFromAxisAngle(_yAx, -_e.y); vr.needRecenter = false; }
+  else { vr.look.yaw = 0; vr.look.pitch = -0.05; }
+}
+function vrDist(d){
+  vr.idx = clamp(vr.idx + d, 0, VR_DIST.length - 1);
+  vr.rig.z = VR_DIST[vr.idx];
+  menu.position.set(0, 0.25, vr.rig.z - 1.6);
+}
+function vrTrigger(t){
+  if (t.type === 'part'){ if (state.selected?.key !== t.id) select(t.id); return; }
+  switch (t.id){
+    case 'run':  toggleRun(); break;
+    case 'gazM': setThrottle(sim.throttle - 0.1); break;
+    case 'gazP': setThrottle(sim.throttle + 0.1); break;
+    case 'ab':   setThrottle(1); if (!sim.running) toggleRun(); break;
+    case 'close': select(null); break;
+    case 'iso':  toggleIsolate(); break;
+    case 'exp':  toggleExplode(); break;
+    case 'cut':  cycleCut(); break;
+    case 'holo': toggleHolo(); break;
+    case 'lab':  toggleLabels(); break;
+    case 'center': vrRecenter(); vr.needRecenter = vr.sensor; break;
+    case 'quit': exitVR(); break;
+    case 'rotL': cal.yaw += 30; applyCal(); break;
+    case 'rotR': cal.yaw -= 30; applyCal(); break;
+    case 'near': vrDist(-1); break;
+    case 'far':  vrDist(1); break;
+  }
+}
+function vrDrawInfo(){
+  const p = state.selected, intro = !p && time < vr.introUntil, key = p ? p.key : intro ? 'intro' : '';
+  if (key === vr.infoKey) return;
+  vr.infoKey = key; infoPanel.visible = !!key; if (!key) return;
+  const g = infoPanel.userData.ctx; g.clearRect(0, 0, 1024, 512);
+  g.fillStyle = 'rgba(13,17,23,.88)'; g.strokeStyle = '#ffd33d'; g.lineWidth = 6;
+  g.beginPath(); g.roundRect(6, 6, 1012, 500, 30); g.fill(); g.stroke();
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  if (p){
+    g.fillStyle = '#ffd33d'; g.font = '700 50px system-ui,sans-serif'; let y = wrap(g, p.name, 40, 78, 940, 56);
+    g.fillStyle = '#c9d1d9'; g.font = '36px system-ui,sans-serif'; y = wrap(g, p.desc, 40, y + 14, 940, 46) + 10;
+    g.fillStyle = '#8b949e'; g.font = '32px system-ui,sans-serif';
+    for (const s of p.specs){ g.fillText('• ' + s, 50, y); y += 42; }
+  } else {
+    g.fillStyle = '#ffd33d'; g.font = '700 54px system-ui,sans-serif'; g.fillText('Mode casque', 40, 90);
+    g.fillStyle = '#c9d1d9'; g.font = '38px system-ui,sans-serif';
+    let y = wrap(g, 'Regarde une pièce du moteur pendant 1,5 s pour la sélectionner.', 40, 160, 940, 50);
+    y = wrap(g, 'Regarde vers le bas pour le menu : démarrer, vue éclatée, hologramme, étiquettes.', 40, y + 16, 940, 50);
+    wrap(g, 'Regarde « Quitter » pour sortir.', 40, y + 16, 940, 50);
+  }
+  infoPanel.material.map.needsUpdate = true;
+}
+function vrUpdate(dt){
+  // pose de la tête
+  camera.position.copy(vr.rig);
+  if (vr.sensor) camera.quaternion.copy(vr.qYaw).multiply(vr.q);
+  else camera.quaternion.setFromEuler(_e.set(vr.look.pitch, vr.look.yaw, 0, 'YXZ'));
+  camera.updateMatrixWorld();
+  // réticule au centre du regard
+  _fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  reticle3.position.copy(camera.position).addScaledVector(_fwd, 2.5); reticle3.quaternion.copy(camera.quaternion);
+  // cible regardée : bouton du menu, sinon pièce du moteur
+  const gz = vrUpdate.gz || (vrUpdate.gz = new THREE.Raycaster());
+  gz.setFromCamera(new THREE.Vector2(0, 0), camera);
+  let tgt = null;
+  const hits = gz.intersectObjects(menu.children.filter(o => o.userData.id), false);
+  if (hits.length) tgt = { type:'btn', id:hits[0].object.userData.id, obj:hits[0].object };
+  else { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); const k = pick(); if (k) tgt = { type:'part', id:k }; }
+  const id = tgt ? tgt.type + ':' + tgt.id : null, need = tgt && tgt.type === 'btn' ? 1.1 : 1.5;
+  if (id !== vr.gazeId){ vr.gazeId = id; vr.gazeT = 0; vr.lockId = null; } else if (id) vr.gazeT += dt;
+  vr.tgt = tgt;
+  reticleDot.scale.setScalar(id && vr.gazeT > 0 && vr.lockId !== id ? Math.max(Math.min(vr.gazeT/need, 1), 0.001) : 0.001);
+  for (const o of menu.children) if (o.userData.id) o.scale.setScalar(tgt && o === tgt.obj ? 1.12 : 1);
+  if (id && vr.gazeT >= need && vr.lockId !== id){
+    vrTrigger(tgt);
+    // Gaz +/−, Tourner, Plus près/loin se répètent tant qu'on les regarde ; les autres demandent de détourner le regard
+    if (tgt.type === 'btn' && ['gazM','gazP','rotL','rotR','near','far'].includes(tgt.id)) vr.gazeT = -0.5; else vr.lockId = id;
+  }
+  // menu, état, fiche
+  vr.menuT += dt;
+  if (vr.menuT > 0.2){
+    vr.menuT = 0;
+    for (const o of menu.children) if (o.userData.id) drawButton(o);
+    const st = Math.round(sim.n1*100) + ' %  N1   ·   ' + Math.round(sim.n2*100) + ' %  N2   ·   ' +
+      Math.round(79*Math.pow(sim.n1, 2.6) + 50*sim.ab) + ' kN' + (sim.ab > 0.02 ? '   ·   POST-COMB.' : '');
+    if (statusPlane.userData.txt !== st){
+      statusPlane.userData.txt = st; const g = statusPlane.userData.ctx; g.clearRect(0, 0, 1024, 67);
+      g.fillStyle = 'rgba(13,17,23,.85)'; g.beginPath(); g.roundRect(2, 2, 1020, 63, 18); g.fill();
+      g.fillStyle = '#e6edf3'; g.font = '600 34px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(st, 512, 36); statusPlane.material.map.needsUpdate = true;
+    }
+  }
+  vrDrawInfo();
+}
+async function enterVR(){
+  if (state.vr) return;
+  // iOS : l'accès au gyroscope se demande dans le geste de l'utilisateur, avant tout autre « await »
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+    try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+  }
+  initAudio(); buildVR();
+  state.vr = true; document.body.classList.add('vr'); $('start').hidden = true; controls.enabled = false;
+  vrGroup.visible = true; vr.sensor = false; vr.needRecenter = true; vr.infoKey = '#';
+  vr.look.yaw = 0; vr.look.pitch = -0.05; vr.introUntil = time + 15; vr.gazeId = null; vr.gazeT = -1;
+  vr.idx = 2; vrDist(0);
+  camera.fov = 85; camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  addEventListener('deviceorientation', onOrient);
+  try { await document.documentElement.requestFullscreen({ navigationUI:'hide' }); } catch (_) {}
+  try { await screen.orientation.lock('landscape'); } catch (_) {}
+  try { vr.wake = await navigator.wakeLock.request('screen'); } catch (_) {}
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); effect.setSize(innerWidth, innerHeight);
+}
+function exitVR(){
+  if (!state.vr) return;
+  state.vr = false; document.body.classList.remove('vr'); vrGroup.visible = false;
+  removeEventListener('deviceorientation', onOrient);
+  if (vr.wake){ vr.wake.release().catch(() => {}); vr.wake = null; }
+  try { screen.orientation.unlock(); } catch (_) {}
+  const wasFs = vr.fs; vr.fs = false;
+  if (wasFs && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  camera.fov = 50; camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  camera.position.copy(camHome()); controls.target.set(0, 1.0, 0); controls.enabled = !state.ar; controls.update();
+  renderer.setScissorTest(false); renderer.setSize(innerWidth, innerHeight);
+  cal.yaw = 0; applyCal(); refreshUI();
+}
 
 async function startAR(){
   initAudio();
@@ -756,8 +992,9 @@ renderer.setAnimationLoop((_, frame) => {
     $('sT').textContent = Math.round(79*Math.pow(sim.n1, 2.6) + 50*sim.ab) + ' kN';
     $('sAB').textContent = sim.ab > 0.02 ? Math.round(sim.ab*100) + ' %' : 'OFF';
   }
-  if (!state.ar) controls.update();
-  renderer.render(scene, camera);
+  if (!state.ar && !state.vr) controls.update();
+  if (state.vr){ vrUpdate(dt); effect.render(scene, camera); }
+  else renderer.render(scene, camera);
 });
 addEventListener('resize', () => {
   camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();

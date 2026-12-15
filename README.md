@@ -62,6 +62,22 @@ Limites : le calage est **manuel** (pas de suivi automatique de la maquette) ; i
 reste ouverte et se refait à chaque nouvelle pose. Un suivi automatique demanderait un marqueur ou une
 reconnaissance d'objet (par exemple MindAR ou Vuforia). WebXR en AR n'existe pas sur iPhone : la page y fonctionne en 3D.
 
+## Mode casque : visualiseur à smartphone (`ra.html`)
+
+Pour un visualiseur où l'on glisse le téléphone (type EVO Next VR, Cardboard…). Sur la page de départ, touche **Mode casque**, mets le téléphone dans le visualiseur : l'écran se partage en deux vues (une par œil) et le gyroscope suit ta tête.
+
+| Je veux… | Je fais… |
+|---|---|
+| Choisir une pièce | La regarder ~1,5 s (le point jaune du réticule grossit) |
+| Lire sa fiche | Elle s'affiche en 3D au-dessus du moteur |
+| Ouvrir le menu | Regarder vers le bas : Démarrer/Arrêter, Gaz −/+, Post-comb., Éclaté, Carter, Hologramme, Étiquettes, Isoler, Tourner, Plus près/loin, Recentrer, Quitter |
+| Valider tout de suite | Appuyer sur le bouton du visualiseur (s'il en a un) ou Entrée |
+| Recentrer la vue | Regarder « Recentrer » |
+
+Sur ordinateur (sans gyroscope) : glisser à la souris ou flèches pour tourner la tête, clic ou Entrée pour valider.
+
+Limites : pas de réalité augmentée (pas de caméra), pas de suivi des mains ni de manette ; pas de correction de distorsion des lentilles ; sur iPhone, l'écran ne se verrouille pas en paysage (verrouille-le à la main). Non testé sur un vrai EVO Next.
+
 ## Lancer
 
 - **En ligne (iPhone / Android)** : la page doit être servie en **HTTPS** (GitHub Pages) pour que le téléphone
