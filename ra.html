@@ -49,6 +49,9 @@
   #cal .rw input{flex:1;min-width:0}
   #cal .pre{display:flex;gap:6px}
   #cal .pre button{flex:1;font-size:12px;padding:7px 2px}
+  #gest{position:absolute;inset:0;touch-action:none;background:transparent}
+  #hint2{position:absolute;top:calc(76px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(350px,92vw);padding:8px 12px;text-align:center;font-size:12px;color:#c9d1d9;border-color:var(--sel);pointer-events:none}
+  #hint2 b{color:var(--sel)}
   #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,17,23,.72);padding:20px}
   #start .card{max-width:380px;padding:20px;text-align:center}
   #start h1{margin:0 0 6px;font-size:20px}
@@ -70,6 +73,7 @@
 </head>
 <body>
 <div id="ui">
+  <div id="gest" hidden></div>
   <div id="load"></div>
   <div id="top" class="card">
     <div class="st"><span>N1 (BP)</span><b id="sN1">0 %</b></div>
@@ -78,6 +82,7 @@
     <div class="st ab"><span>Post-comb.</span><b id="sAB">OFF</b></div>
   </div>
   <div id="hint" class="card" hidden><b>Placer le moteur</b>Vise une table ou le sol et bouge lentement le téléphone. Quand le cercle jaune apparaît, touche l'écran.</div>
+  <div id="hint2" class="card" hidden></div>
   <div id="info" class="card" hidden>
     <button class="x" id="infoX" aria-label="Fermer">×</button>
     <h2 id="iName"></h2><p id="iDesc"></p><ul id="iSpecs"></ul>
@@ -112,6 +117,7 @@
       <button id="bHolo">Hologramme</button>
       <button id="bLab">Étiquettes</button>
       <button id="bCal" class="xr-only">Calage</button>
+      <button id="bTidy" class="xr-only">Ranger</button>
       <button id="bBack" class="no-xr">← Atelier XR</button>
     </div>
     <div id="chips"></div>
@@ -491,6 +497,7 @@ function refreshUI(){
   $('hint').hidden = !state.placing;
   $('bHolo').classList.toggle('on', state.holo); $('bLab').classList.toggle('on', state.labels); $('bCal').classList.toggle('on', state.cal);
   $('cal').hidden = !state.cal;
+  $('gest').hidden = !(state.ar && !state.placing);      // couche tactile active une fois le moteur posé
   $('cScale').value = Math.round(Math.log(state.scale)*1000);
   $('cScaleV').textContent = '×' + fr(state.scale, 3) + ' · Ø ' + fr(DIAM_REEL*100*state.scale, 1) + ' cm';
   $('cYawV').textContent = fr(cal.yaw, 0) + '°'; $('cDxV').textContent = fr(cal.dx*100, 1) + ' cm'; $('cDyV').textContent = fr(cal.dy*100, 1) + ' cm';
@@ -507,13 +514,19 @@ const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xffd33d); selBox.visible 
 function shown(o){ for (; o; o = o.parent) if (!o.visible) return false; return true; }
 function pick(){
   if (!model) return null;
+  let shellKey = null;
   for (const h of raycaster.intersectObject(model, true)){
     const o = h.object;
     if (o.userData.noPick || !o.material.visible || !shown(o)) continue;
-    if (shellMats.includes(o.userData.origMat || o.material) && state.cut !== 'plein') continue;
-    for (let p = o; p; p = p.parent) if (p.userData.component && parts[p.userData.component]) return p.userData.component;
+    const isShell = shellMats.includes(o.userData.origMat || o.material);
+    if (isShell && state.cut !== 'plein') continue;
+    let key = null;
+    for (let p = o; p && !key; p = p.parent) if (p.userData.component && parts[p.userData.component]) key = p.userData.component;
+    if (!key) continue;
+    if (isShell && state.holo){ shellKey = shellKey || key; continue; }   // hologramme : on vise à travers le carter
+    return key;
   }
-  return null;
+  return shellKey;
 }
 let down = null;
 renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
@@ -542,13 +555,115 @@ ctrl.addEventListener('select', () => {
     const pos = new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
     camera.getWorldPosition(vCam);
     base.pos.copy(pos); base.yaw = Math.atan2(vCam.x - pos.x, vCam.z - pos.z); cal.yaw = cal.dx = cal.dy = 0; applyCal();
-    holder.visible = true; state.placing = false; reticle.visible = false; refreshUI(); return;
+    holder.visible = true; state.placing = false; reticle.visible = false; refreshUI();
+    toast('<b>1 doigt</b> dans le vide : tourner · <b>sur une pièce</b> : l\'attraper · <b>2 doigts</b> : taille, rotation, déplacement', 8000);
+    return;
   }
   tmpM.identity().extractRotation(ctrl.matrixWorld);
   raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
   raycaster.ray.direction.set(0,0,-1).applyMatrix4(tmpM);
   const k = pick(); if (k) select(k);
 });
+
+/* ------------------------------------------------------------ */
+/* Gestes tactiles en AR (une fois le moteur posé)               */
+/*  - 1 doigt sur une pièce : l'attraper et la déplacer          */
+/*  - 1 doigt dans le vide  : faire tourner le moteur            */
+/*  - 2 doigts              : taille (pincer), rotation (tourner), déplacement */
+/*  - simple touche         : sélectionner la pièce              */
+/* ------------------------------------------------------------ */
+let toastT = 0;
+function toast(html, ms){
+  const h = $('hint2'); h.innerHTML = html; h.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { h.hidden = true; }, ms);
+}
+function xrCamera(){
+  const c = renderer.xr.getCamera();
+  return renderer.xr.isPresenting && c.cameras && c.cameras.length ? c.cameras[0] : camera;
+}
+function setRay(x, y){           // rayon qui part du point touché (x, y en pixels)
+  const cam = xrCamera();
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  raycaster.setFromCamera(new THREE.Vector2(x/innerWidth*2 - 1, -(y/innerHeight)*2 + 1), cam);
+}
+const GROUND = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+const hitP = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+function rayHit(plane, x, y, out){ setRay(x, y); return raycaster.ray.intersectPlane(plane, out); }
+const ptrs = new Map();
+let g = null;                    // geste en cours
+function startGesture(afterRelease){
+  const pts = [...ptrs.values()];
+  g = null;
+  if (pts.length === 1){
+    const p = pts[0];
+    setRay(p.x, p.y);
+    const key = pick();
+    g = { n:1, x0:p.x, y0:p.y, t0:performance.now(), moved:false, key, yaw0:cal.yaw, noTap:!!afterRelease };
+    if (key){
+      const part = parts[key]; part.manual = part.manual || new THREE.Vector3();
+      g.man0 = part.manual.clone();
+      const c = new THREE.Box3().setFromObject(part.node).getCenter(new THREE.Vector3());
+      xrCamera().getWorldDirection(tmpV);                       // plan face à la caméra, passant par la pièce
+      g.plane = new THREE.Plane().setFromNormalAndCoplanarPoint(tmpV.clone().negate(), c);
+      g.p0 = rayHit(g.plane, p.x, p.y, new THREE.Vector3());
+    }
+  } else if (pts.length >= 2){
+    const [a, b] = pts;
+    g = { n:2, d0:Math.max(Math.hypot(b.x - a.x, b.y - a.y), 1), ang0:Math.atan2(b.y - a.y, b.x - a.x),
+          scale0:state.scale, yaw0:cal.yaw, base0:base.pos.clone() };
+    GROUND.constant = -base.pos.y;
+    g.P0 = rayHit(GROUND, (a.x + b.x)/2, (a.y + b.y)/2, new THREE.Vector3());
+  }
+}
+function moveGesture(){
+  if (!g) return;
+  const pts = [...ptrs.values()];
+  if (g.n === 1 && pts.length === 1){
+    const p = pts[0];
+    if (!g.moved && Math.hypot(p.x - g.x0, p.y - g.y0) > 8) g.moved = true;
+    if (!g.moved) return;
+    if (g.key){                                                  // attraper la pièce
+      if (state.selected?.key !== g.key) select(g.key);
+      if (g.p0 && rayHit(g.plane, p.x, p.y, hitP)){
+        holder.getWorldQuaternion(tmpQ);
+        const d = hitP.clone().sub(g.p0).applyQuaternion(tmpQ.invert()).divideScalar(holder.scale.x);
+        parts[g.key].manual.copy(g.man0).add(d);
+      }
+    } else {                                                     // faire tourner le moteur
+      cal.yaw = g.yaw0 + (p.x - g.x0)*0.4; applyCal(); refreshUI();
+    }
+  } else if (g.n === 2 && pts.length >= 2){
+    const [a, b] = pts;
+    setScale(g.scale0 * Math.hypot(b.x - a.x, b.y - a.y) / g.d0);
+    let da = Math.atan2(b.y - a.y, b.x - a.x) - g.ang0; da = Math.atan2(Math.sin(da), Math.cos(da));
+    cal.yaw = g.yaw0 - da*180/Math.PI;
+    GROUND.constant = -g.base0.y;
+    if (g.P0 && rayHit(GROUND, (a.x + b.x)/2, (a.y + b.y)/2, hitP))
+      base.pos.set(g.base0.x + hitP.x - g.P0.x, g.base0.y, g.base0.z + hitP.z - g.P0.z);
+    applyCal(); refreshUI();
+  }
+}
+const gestEl = $('gest');
+gestEl.addEventListener('pointerdown', e => {
+  try { gestEl.setPointerCapture(e.pointerId); } catch (_) {}
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  startGesture();
+});
+gestEl.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  p.x = e.clientX; p.y = e.clientY; moveGesture();
+});
+function endPointer(e, cancelled){
+  if (!ptrs.has(e.pointerId)) return;
+  const tap = !cancelled && g && g.n === 1 && !g.noTap && !g.moved && ptrs.size === 1 && performance.now() - g.t0 < 600;
+  const key = g && g.key;
+  ptrs.delete(e.pointerId);
+  if (tap) select(key);                                          // simple touche : sélection (ou fermeture de la fiche)
+  startGesture(true);
+}
+gestEl.addEventListener('pointerup', e => endPointer(e, false));
+gestEl.addEventListener('pointercancel', e => endPointer(e, true));
+$('bTidy').onclick = () => { for (const k of ORDER) if (parts[k] && parts[k].manual) parts[k].manual.set(0,0,0); refreshUI(); };
 
 async function startAR(){
   initAudio();
@@ -623,7 +738,10 @@ renderer.setAnimationLoop((_, frame) => {
     // Vue éclatée
     state.explodeF += ((state.explode ? 1 : 0) - state.explodeF) * (1 - Math.exp(-dt*4));
     const e = smooth(state.explodeF);
-    for (const k of ORDER) if (parts[k]) parts[k].node.position.set(EXPLODE[k][0]*e, EXPLODE[k][1]*e, 0);
+    for (const k of ORDER) if (parts[k]){
+      const m = parts[k].manual;   // décalage dû à une pièce attrapée au doigt (en plus de l'éclaté)
+      parts[k].node.position.set(EXPLODE[k][0]*e + (m ? m.x : 0), EXPLODE[k][1]*e + (m ? m.y : 0), m ? m.z : 0);
+    }
   }
   if (hotMat) hotMat.emissive.setRGB(1, 0.25, 0.05).multiplyScalar(Math.pow(sim.n2, 6)*0.5 + sim.ab*0.3);
   if (nozMat) nozMat.emissive.setRGB(1, 0.3, 0.05).multiplyScalar(sim.ab*0.15);

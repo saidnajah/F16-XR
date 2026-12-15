@@ -41,6 +41,23 @@ Trois outils pour superposer le moteur à une **vraie maquette** posée sur l'é
   Procédure : poser la maquette, lancer l'AR, viser le dessus de l'établi, toucher pour poser, choisir l'échelle
   de la maquette, puis ajuster rotation et décalages jusqu'à ce que l'hologramme recouvre la maquette.
 
+### Gestes tactiles en AR (téléphone / tablette)
+
+Une fois le moteur posé, l'écran devient une surface de manipulation :
+
+| Geste | Effet |
+|---|---|
+| **Touche** sur une pièce | la sélectionne (fiche, étiquette et arêtes en jaune) ; touche dans le vide : ferme la fiche |
+| **Glisser** à un doigt **sur une pièce** | l'attrape et la déplace avec le doigt (utile avec le mode hologramme) |
+| **Glisser** à un doigt **dans le vide** | fait tourner le moteur |
+| **Pincer** à deux doigts | agrandit / réduit |
+| **Tourner** à deux doigts | fait tourner le moteur |
+| **Glisser** à deux doigts | déplace le moteur sur la table |
+| Bouton **Ranger** | remet toutes les pièces attrapées en place |
+
+En mode hologramme, on attrape les pièces **à travers** le carter ; sinon le carter plein intercepte la touche
+(passer le carter en « transparent » ou « masqué » donne le même résultat).
+
 Limites : le calage est **manuel** (pas de suivi automatique de la maquette) ; il tient tant que la session AR
 reste ouverte et se refait à chaque nouvelle pose. Un suivi automatique demanderait un marqueur ou une
 reconnaissance d'objet (par exemple MindAR ou Vuforia). WebXR en AR n'existe pas sur iPhone : la page y fonctionne en 3D.
